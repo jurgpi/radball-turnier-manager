@@ -180,6 +180,19 @@ body.present .app{max-width:none}
 @media (prefers-reduced-motion:reduce){.flash.end,.flash.horn,.iflash{animation:none}}
 .timerbox button.hornbtn{border-color:#FF6B5B;color:#FF6B5B}
 label.chk{display:flex;align-items:center;gap:6px;font-size:13.5px;font-weight:500;cursor:pointer}
+/* Nächste Spiele im Gericht: feste Spalten, neue Zeit oben, geplante Zeit durchgestrichen darunter */
+.nx-list{display:flex;flex-direction:column}
+.nx-row{display:grid;grid-template-columns:3.6rem 2.6rem minmax(0,1fr) auto;gap:2px 12px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
+.nx-row:last-child{border-bottom:0}
+.nx-head{padding:0 0 4px;font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--grau);font-weight:600}
+.nx-t{display:flex;flex-direction:column;line-height:1.15;font-family:var(--mono)}
+.nx-t b{font-size:15px}
+.nx-t s{font-size:11.5px}
+.nx-f{font-weight:600;text-align:center;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:2px 0;font-size:13px}
+.nx-m{display:flex;flex-direction:column;min-width:0;line-height:1.25}
+.nx-m b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nx-m small{color:var(--grau);font-size:12px}
+.nx-d{color:var(--warn);font-weight:600}
 /* Infoscreen */
 .info{background:var(--tafel);color:var(--tafel-fg);border-radius:16px;padding:clamp(16px,3vw,36px);display:flex;flex-direction:column;gap:20px;min-height:560px}
 .info h2{font-size:clamp(30px,4.5vw,56px);color:var(--tafel-fg);font-weight:800}
@@ -738,7 +751,14 @@ function nextPanel(f,g){
   const canPull=!g||g.phase==='geplant';
   return `<div class="panel"><div class="bar"><h3>Nächste Spiele</h3></div>
    <div class="chips">${[['feld','Feld '+f],...S.groups.map(G=>[G.id,G.name])].map(([k,l])=>`<button class="${gf===k?'on':''}" data-act="nextg" data-g="${k}">${l}</button>`).join('')}</div>
-   <div>${list.map(x=>`<div class="row" style="align-items:center;flex-wrap:wrap"><span>${timeHTML(x)} · Feld ${x.field} · ${grp(x.gid).name} ${x.no} · ${tn(x.h,1)} – ${tn(x.a,1)} ${delayPill(x)}</span>${canPull&&x.phase==='geplant'?`<button class="sm" data-act="pull" data-id="${x.id}">Jetzt auf Feld ${f}</button>`:''}</div>`).join('')||'<div class="sub">Keine offenen Spiele.</div>'}</div>
+   ${list.length?`<div class="nx-list" role="table" aria-label="Nächste Spiele">
+     <div class="nx-row nx-head" role="row"><span role="columnheader">Zeit</span><span role="columnheader">Feld</span><span role="columnheader">Begegnung</span><span></span></div>
+     ${list.map(x=>{const d=delayOf(x),sh=S.meta.autoShift&&d>=1;return `<div class="nx-row" role="row">
+       <span class="nx-t" role="cell"><b>${hm(eff(x))}</b>${sh?`<s>${hm(x.start)}</s>`:''}</span>
+       <span class="nx-f" role="cell">F${x.field}</span>
+       <span class="nx-m" role="cell"><b>${tn(x.h,1)} – ${tn(x.a,1)}</b><small>${grp(x.gid).name} · Spiel ${x.no}${sh?` · <span class="nx-d">+${d} min</span>`:''}</small></span>
+       <span role="cell">${canPull&&x.phase==='geplant'?`<button class="sm" data-act="pull" data-id="${x.id}" title="Dieses Spiel jetzt auf Feld ${f} spielen">Vorziehen</button>`:''}</span>
+     </div>`}).join('')}</div>`:'<div class="sub">Keine offenen Spiele.</div>'}
    <p class="note">${canPull?`„Jetzt auf Feld ${f}“ zieht ein Spiel vor, etwa um mit einer anderen Gruppe zu beginnen. Der Zeitplan rückt danach automatisch nach.`:'Vorziehen geht wieder, sobald das laufende Spiel beendet ist.'}</p></div>`}
 function wPanel(g){
   const fin=S.games.filter(x=>x.status==='beendet').sort((a,b)=>(b.actualEnd??b.start)-(a.actualEnd??a.start)).slice(0,8);
