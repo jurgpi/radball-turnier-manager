@@ -424,7 +424,7 @@ function autoStep(g){
 
 /* ---------- Signale: Ton (im Browser erzeugt), Blinken auf Tafel/Infoscreen/Gericht, WLAN-Hupe (im Mockup nur protokolliert) ---------- */
 function sigDefaults(){return{on:true,vol:90,start:true,pauseWarn:true,hornLen:1.5,warnMin:1,relay:false,ips:['192.168.1.51','192.168.1.52','192.168.1.53']}}
-const FIELD_HZ=[0,330,262,220],FIELD_NAME=['','hoher Buzzer','mittlerer Buzzer','tiefer Buzzer'];
+const FIELD_HZ=[0,466,392,330],FIELD_NAME=['','hoher Buzzer','mittlerer Buzzer','tiefer Buzzer'];
 /* Zwei Wege zum Ton: Web Audio (bevorzugt) und als Ersatz eine fertig berechnete WAV-Datei über <audio>.
    Ist Web Audio noch gesperrt, wird es nachgeholt statt still abzubrechen. */
 let AC=null,audioMode='aus',audioErr='';
@@ -437,11 +437,12 @@ function ensureAudio(){
   return !!AC}
 function audioReady(){return (!!AC&&AC.state==='running')||audioMode==='Ersatz'}
 function out(){if(!AC._out){const c=AC.createDynamicsCompressor();c.threshold.value=-14;c.knee.value=6;c.ratio.value=4;c.attack.value=0.002;c.release.value=0.25;c.connect(AC.destination);AC._out=c}return AC._out}
-/* Buzzer wie in der Sporthalle: zwei leicht verstimmte Sägezähne plus Rechteck eine Oktave tiefer,
-   etwas gedämpft, mit festem Pegel und hartem Ein- und Aussetzen */
-const BUZZ=[['sawtooth',1,1],['sawtooth',1.012,.8],['square',.5,.5]];
+/* Greller Hallen-Buzzer: zwei verstimmte Sägezähne, Rechteck im Grundton und eine Oktave höher,
+   kaum gedämpft und mit Präsenz-Anhebung um 3 kHz, fester Pegel, hartes Ein- und Aussetzen */
+const BUZZ=[['sawtooth',1,1],['sawtooth',1.018,.85],['square',1,.6],['square',2,.3]];
 function buzz(f,t,v,len){
-  const lp=AC.createBiquadFilter();lp.type='lowpass';lp.frequency.value=2800;lp.Q.value=0.8;lp.connect(out());
+  const pk=AC.createBiquadFilter();pk.type='peaking';pk.frequency.value=3000;pk.Q.value=1;pk.gain.value=6;pk.connect(out());
+  const lp=AC.createBiquadFilter();lp.type='lowpass';lp.frequency.value=7000;lp.Q.value=0.7;lp.connect(pk);
   const gn=AC.createGain();gn.gain.setValueAtTime(0.0001,t);gn.gain.exponentialRampToValueAtTime(v,t+0.012);gn.gain.setValueAtTime(v,t+len-0.04);gn.gain.exponentialRampToValueAtTime(0.0001,t+len);gn.connect(lp);
   BUZZ.forEach(([ty,r,a])=>{const o=AC.createOscillator(),g2=AC.createGain();o.type=ty;o.frequency.value=f*r;g2.gain.value=a*0.35;o.connect(g2);g2.connect(gn);o.start(t);o.stop(t+len+0.05)})}
 /* [Frequenz, Versatz s, Pegel, Länge s] */
@@ -454,8 +455,8 @@ function wavURL(kind,field){
   const key=kind+field+'-'+S.meta.sig.hornLen;if(wavCache[key])return wavCache[key];
   const sr=22050,st=strikes(kind,field),len=Math.ceil(sr*Math.max(...st.map(s=>s[1]+s[3]))+sr*0.1),d=new Float32Array(len);
   const saw=x=>2*(x-Math.floor(x+0.5)),sq=x=>(x-Math.floor(x))<0.5?1:-1;
-  st.forEach(([f,off,a,dd])=>{const o=Math.floor(off*sr),T=Math.floor(dd*sr),ed=0.04*sr;for(let i=0;i<T&&o+i<len;i++){const env=Math.min(1,i/(0.012*sr),(T-i)/ed);const x=f*i/sr;d[o+i]+=a*env*(saw(x)+0.8*saw(x*1.012)+0.5*sq(x*0.5))}});
-  let p=0;for(let i=0;i<len;i++){p+=0.55*(d[i]-p);d[i]=p}
+  st.forEach(([f,off,a,dd])=>{const o=Math.floor(off*sr),T=Math.floor(dd*sr),ed=0.04*sr;for(let i=0;i<T&&o+i<len;i++){const env=Math.min(1,i/(0.012*sr),(T-i)/ed);const x=f*i/sr;d[o+i]+=a*env*(saw(x)+0.85*saw(x*1.018)+0.6*sq(x)+0.3*sq(x*2))}});
+  let p=0;for(let i=0;i<len;i++){p+=0.9*(d[i]-p);d[i]=p}
   let mx=0;for(const x of d)mx=Math.max(mx,Math.abs(x));
   const buf=new DataView(new ArrayBuffer(44+len*2)),ws=(p,s)=>{for(let i=0;i<s.length;i++)buf.setUint8(p+i,s.charCodeAt(i))};
   ws(0,'RIFF');buf.setUint32(4,36+len*2,true);ws(8,'WAVEfmt ');buf.setUint32(16,16,true);buf.setUint16(20,1,true);buf.setUint16(22,1,true);buf.setUint32(24,sr,true);buf.setUint32(28,sr*2,true);buf.setUint16(32,2,true);buf.setUint16(34,16,true);ws(36,'data');buf.setUint32(40,len*2,true);
