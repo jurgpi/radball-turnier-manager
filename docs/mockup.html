@@ -17,11 +17,11 @@
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
   --bg:#0B1528; --fl:#13213B; --line:#243556; --fg:#E6ECF7; --grau:#9AA8C2;
   --en:#9DBEF7; --en-h:#18294A; --on-en:#0B1528; --tafel:#050C1C; --tafel2:#0d1a36;
-  --ok:#7BD3A0; --ok-bg:#12321F; --warn:#F2C46A; --warn-bg:#3A2C0C; --bad:#F59A8F; --bad-bg:#3d1512; --frame:#000000; color-scheme:dark}}
+  --ok:#7BD3A0; --ok-bg:#12321F; --warn:#F2C46A; --warn-bg:#3A2C0C; --bad:#F59A8F; --bad-bg:#3d1512; --frame:#2A3A5C; color-scheme:dark}}
 :root[data-theme="dark"]{
   --bg:#0B1528; --fl:#13213B; --line:#243556; --fg:#E6ECF7; --grau:#9AA8C2;
   --en:#9DBEF7; --en-h:#18294A; --on-en:#0B1528; --tafel:#050C1C; --tafel2:#0d1a36;
-  --ok:#7BD3A0; --ok-bg:#12321F; --warn:#F2C46A; --warn-bg:#3A2C0C; --bad:#F59A8F; --bad-bg:#3d1512; --frame:#000000; color-scheme:dark}
+  --ok:#7BD3A0; --ok-bg:#12321F; --warn:#F2C46A; --warn-bg:#3A2C0C; --bad:#F59A8F; --bad-bg:#3d1512; --frame:#2A3A5C; color-scheme:dark}
 *{box-sizing:border-box}
 body{background:var(--bg);color:var(--fg);font:15px/1.5 var(--body);padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
 body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg)}
@@ -164,6 +164,22 @@ body.present .app{max-width:none}
 .rnd b{display:block;font-size:14px}
 .inline-confirm{display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:var(--warn-bg);color:var(--warn);padding:8px 10px;border-radius:8px;font-size:13px}
 .brk{display:flex;flex-wrap:wrap;gap:8px;align-items:end}
+/* Signale: Feldfarben gehören zur dunklen Hallentafel und gelten in beiden Themes */
+.board,.timerbox,.info{position:relative}
+.clock.warn{color:var(--warn)}
+.clock.crit{color:var(--bad)}
+.board .clock.warn,.timerbox .clock.warn,.info .clock.warn{color:#FFB547}
+.board .clock.crit,.timerbox .clock.crit,.info .clock.crit{color:#FF6B5B}
+.flash{position:absolute;inset:0;z-index:3;border-radius:inherit;display:grid;place-items:center;text-align:center;font-family:var(--display);font-weight:800;text-transform:uppercase;font-size:clamp(40px,9vw,120px);letter-spacing:.04em;color:#0C1E44;pointer-events:none}
+.flash.start{inset:auto 0 0 0;height:auto;padding:10px;font-size:clamp(18px,3vw,34px);border-radius:0 0 16px 16px}
+.flash.warn{inset:auto 0 0 0;padding:10px;font-size:clamp(18px,3vw,34px);border-radius:0 0 16px 16px}
+.fc1{background:#F2B33D}.fc2{background:#4FC3F7}.fc3{background:#F48FB1}
+.flash.end,.flash.horn{animation:flashblink .5s steps(2) 8}
+.iflash{border-radius:10px;padding:10px 16px;font-family:var(--display);font-weight:800;font-size:clamp(22px,3vw,36px);color:#0C1E44;text-transform:uppercase;animation:flashblink .5s steps(2) 8}
+@keyframes flashblink{50%{opacity:.25}}
+@media (prefers-reduced-motion:reduce){.flash.end,.flash.horn,.iflash{animation:none}}
+.timerbox button.hornbtn{border-color:#FF6B5B;color:#FF6B5B}
+label.chk{display:flex;align-items:center;gap:6px;font-size:13.5px;font-weight:500;cursor:pointer}
 /* Infoscreen */
 .info{background:var(--tafel);color:var(--tafel-fg);border-radius:16px;padding:clamp(16px,3vw,36px);display:flex;flex-direction:column;gap:20px;min-height:560px}
 .info h2{font-size:clamp(30px,4.5vw,56px);color:var(--tafel-fg);font-weight:800}
@@ -239,7 +255,8 @@ const TAB=Math.random().toString(36).slice(2);
 const FAN_URL='https://turnier.rv-sulz.at/asvoe-cup-2026';
 const VIEWS=[['planung','Planung'],['spielplan','Spielplan'],['zeitplan','Zeitplan'],['live','Turnierleitung'],['gericht','Wettkampfgericht'],['tafel','Anzeigetafel'],['info','Infoscreen'],['fan','Fan-App'],['tabellen','Tabellen'],['druck','Druck']];
 let S,FC={},dragging=null;
-const ui={sel:null,gField:1,tField:1,cum:false,druckG:null,confirm:null,present:false,fanTab:'meine',fanG:'alle',installed:false,infoStart:Date.now(),infoIdx:0,infoPaused:false,infoSec:10};
+const ui={sel:null,gField:1,tField:1,cum:false,druckG:null,confirm:null,present:false,fanTab:'meine',fanG:'alle',installed:false,infoStart:Date.now(),infoIdx:0,infoPaused:false,infoSec:10,flash:{},sigLog:[],soundHere:false};
+try{ui.soundHere=localStorage.getItem('radball-sound')==='1'}catch(e){}
 let fav=[];try{fav=JSON.parse(localStorage.getItem(FAVKEY)||'[]')}catch(e){}
 
 /* ---------- Hilfen ---------- */
@@ -271,7 +288,7 @@ function seed(){
   ];
   const teams={};let k=0;
   groups.forEach(g=>{g.teams=g.teams.map(n=>{const id='t'+(k++);teams[id]={name:n,short:short(n),prev:{pts:(k*7)%14+2,gf:(k*5)%12+6,ga:(k*3)%10+5}};return id})});
-  S={meta:{bewerb:'ASVÖ-Cup 2026',runde:'3. Runde',ort:'Dornbirn',datum:'Samstag, 28.11.2026',start:'09:00',fields:2,gapGroup:5,autoShift:true},
+  S={meta:{bewerb:'ASVÖ-Cup 2026',runde:'3. Runde',ort:'Dornbirn',datum:'Samstag, 28.11.2026',start:'09:00',fields:2,gapGroup:5,autoShift:true,sig:sigDefaults()},
      breaks:[{id:'b1',label:'Mittagspause',from:'12:00',min:30}],
      rounds:[{n:'1. Runde',o:'Höchst',d:'10.10.2026',done:true},{n:'2. Runde',o:'Mosnang',d:'07.11.2026',done:true},{n:'3. Runde',o:'Dornbirn',d:'28.11.2026',on:true}],
      sim:{vAt:toMin('08:55'),realAt:Date.now(),speed:1,running:true,auto:false,driver:null,chaos:true},
@@ -405,10 +422,60 @@ function autoStep(g){
   return false;
 }
 
+/* ---------- Signale: Ton (im Browser erzeugt), Blinken auf Tafel/Infoscreen/Gericht, WLAN-Hupe (im Mockup nur protokolliert) ---------- */
+function sigDefaults(){return{on:true,vol:70,start:true,pauseWarn:true,hornLen:2.5,warnMin:1,relay:false,ips:['192.168.1.51','192.168.1.52','192.168.1.53']}}
+const FIELD_HZ=[0,440,523,622],FIELD_NAME=['','1 Hupstoß','2 Hupstöße','3 Hupstöße'];
+let AC=null;
+function ensureAudio(){try{if(!AC)AC=new (window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume()}catch(e){AC=null}return !!AC}
+function audioReady(){return !!AC&&AC.state==='running'}
+function tone(freq,start,len,vol,type){const o=AC.createOscillator(),gn=AC.createGain();o.type=type;o.frequency.value=freq;
+  gn.gain.setValueAtTime(0,start);gn.gain.linearRampToValueAtTime(vol,start+0.02);gn.gain.setValueAtTime(vol,Math.max(start+0.03,start+len-0.05));gn.gain.linearRampToValueAtTime(0,start+len);
+  o.connect(gn);gn.connect(AC.destination);o.start(start);o.stop(start+len+0.05)}
+function play(kind,field){
+  if(!ui.soundHere||!audioReady()||!S.meta.sig.on)return;
+  const v=S.meta.sig.vol/100*0.3,t=AC.currentTime+0.02,f=FIELD_HZ[field]||440;
+  if(kind==='start')tone(f*2,t,0.14,v*0.6,'sine');
+  else if(kind==='warn'){tone(f*1.5,t,0.16,v,'sine');tone(f*1.5,t+0.28,0.16,v,'sine')}
+  else{const L=S.sim.speed>10&&kind!=='horn'?0.6:+S.meta.sig.hornLen,n=field||1,seg=n===1?L:L/n*0.75;
+    for(let i=0;i<n;i++){const s=t+i*(seg+0.2);tone(f,s,seg,v,'sawtooth');tone(f*1.26,s,seg,v*0.55,'square')}}
+}
+function signal(kind,field,label){
+  const sg=S.meta.sig;
+  if(kind==='start'&&!sg.start)return;
+  if(kind==='warn'&&!sg.pauseWarn)return;
+  ui.flash[field]={kind,label,until:Date.now()+(kind==='start'?2500:kind==='warn'?4000:6000)};
+  play(kind,field);
+  let relay='';
+  if(sg.on&&sg.relay&&(kind==='end'||kind==='horn'))relay=`http://${sg.ips[field-1]||'?'}/relay/0?turn=on&timer=${sg.hornLen}`;
+  ui.sigLog.unshift({t:hms(nowMs()),field,label,relay,sound:ui.soundHere&&audioReady()&&sg.on});ui.sigLog=ui.sigLog.slice(0,12);
+}
+const sigMem={};
+function checkSignals(){
+  let fired=false;
+  const watch=S.games.filter(g=>g.phase!=='geplant'||g===current(g.field));
+  for(const g of watch){
+    const ex=(g.phase==='h1'||g.phase==='h2')&&remain(g)<=0;
+    const pr=g.phase==='hp'&&g.pauseSince?grp(g.gid).pause*60000-(nowMs()-g.pauseSince):null;
+    const m=sigMem[g.id];
+    if(!m){sigMem[g.id]={phase:g.phase,exp:ex||g.phase==='hp'||g.phase==='ende',warn:pr!=null&&pr<=30000};continue}
+    if(m.phase!==g.phase){
+      if((m.phase==='geplant'&&g.phase==='h1')||(m.phase==='hp'&&g.phase==='h2')){signal('start',g.field,'Anpfiff '+(g.phase==='h1'?'1.':'2.')+' Halbzeit');m.exp=false;m.warn=false;fired=true}
+      if(m.phase==='h1'&&g.phase==='hp'&&!m.exp){signal('end',g.field,'Halbzeit');fired=true}
+      if(m.phase==='h2'&&g.phase==='ende'&&!m.exp){signal('end',g.field,'Spielende');fired=true}
+      if(g.phase==='hp'||g.phase==='ende')m.exp=true;
+      m.phase=g.phase;
+    }
+    if(ex&&!m.exp){signal('end',g.field,g.phase==='h1'?'Halbzeit':'Spielende');m.exp=true;fired=true}
+    if(pr!=null&&pr<=30000&&pr>0&&!m.warn){signal('warn',g.field,'Noch 30 Sekunden Pause');m.warn=true;fired=true}
+  }
+  return fired;
+}
+function flashHTML(field){const fl=ui.flash[field];if(!fl||Date.now()>fl.until)return '';return `<div class="flash fc${field} ${fl.kind}" role="status">${fl.label}</div>`}
+
 /* ---------- Speichern / Sync ---------- */
 let bc=null;try{bc=new BroadcastChannel(KEY);bc.onmessage=e=>{S=e.data;FC=forecast();safeRender()}}catch(e){}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}try{bc&&bc.postMessage(S)}catch(e){}}
-function load(){try{const s=localStorage.getItem(KEY);if(s){S=JSON.parse(s);if(S.sim&&S.breaks)return}}catch(e){}seed()}
+function load(){try{const s=localStorage.getItem(KEY);if(s){S=JSON.parse(s);if(S.sim&&S.breaks){if(!S.meta.sig)S.meta.sig=sigDefaults();return}}}catch(e){}seed()}
 function saveFav(){try{localStorage.setItem(FAVKEY,JSON.stringify(fav))}catch(e){}}
 function toast(t){const el=document.getElementById('toast');el.textContent=t;el.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>el.hidden=true,2800)}
 function view(){const h=location.hash.slice(1);return VIEWS.some(v=>v[0]===h)?h:'planung'}
@@ -437,7 +504,28 @@ function simBar(){const s=S.sim;
   <button class="sm" data-act="clockstart">Uhr auf Turnierbeginn</button>
   <label><input type="checkbox" id="sim-auto" data-sim="auto" ${s.auto?'checked':''}>Autopilot spielt alle Spiele</label>
   <label><input type="checkbox" id="sim-chaos" data-sim="chaos" ${s.chaos?'checked':''}>Verzögerungen simulieren</label>
-  <label><input type="checkbox" id="sim-shift" data-sim="autoShift" ${S.meta.autoShift?'checked':''}>Zeitplan automatisch verschieben</label>`}
+  <label><input type="checkbox" id="sim-shift" data-sim="autoShift" ${S.meta.autoShift?'checked':''}>Zeitplan automatisch verschieben</label>
+  <button class="sm ${ui.soundHere&&audioReady()?'p':''}" data-act="soundtoggle">${ui.soundHere?(audioReady()?'Ton an diesem Gerät: an':'Ton antippen zum Aktivieren'):'Ton an diesem Gerät: aus'}</button>`}
+function soundState(){return !S.meta.sig.on?'Signale aus':!ui.soundHere?'Ton an diesem Gerät aus':audioReady()?'Ton bereit':'Ton noch nicht aktiviert'}
+function sigPanel(){const sg=S.meta.sig,F=+S.meta.fields;
+  return `<div class="panel"><div class="bar"><h3>Signale in der Halle</h3><span class="pill ${ui.soundHere&&audioReady()?'l':'d'}">${soundState()}</span><span class="sp"></span>
+    <button class="${ui.soundHere?'':'p'}" data-act="soundtoggle">${ui.soundHere?'Ton an diesem Gerät ausschalten':'Ton an diesem Gerät aktivieren'}</button></div>
+    <div class="bar">
+      <label class="chk"><input type="checkbox" id="sg-on" data-sig="on" ${sg.on?'checked':''}>Signale an</label>
+      <label class="chk"><input type="checkbox" id="sg-start" data-sig="start" ${sg.start?'checked':''}>Kurzer Ton beim Anpfiff</label>
+      <label class="chk"><input type="checkbox" id="sg-pw" data-sig="pauseWarn" ${sg.pauseWarn?'checked':''}>Doppelton 30 s vor Ende der Halbzeitpause</label>
+    </div>
+    <div class="bar">
+      <label class="f">Lautstärke ${sg.vol} %<input type="range" id="sg-vol" min="0" max="100" step="5" data-sig="vol" value="${sg.vol}" style="width:160px"></label>
+      <label class="f">Hupdauer<select id="sg-len" data-sig="hornLen">${[1.5,2.5,3.5].map(x=>`<option value="${x}" ${+sg.hornLen===x?'selected':''}>${String(x).replace('.',',')} s</option>`).join('')}</select></label>
+      <label class="f">Uhr wird gelb ab<select id="sg-warn" data-sig="warnMin">${[1,2].map(x=>`<option value="${x}" ${+sg.warnMin===x?'selected':''}>${x} min Restzeit</option>`).join('')}</select></label>
+    </div>
+    <div class="bar"><label class="chk"><input type="checkbox" id="sg-relay" data-sig="relay" ${sg.relay?'checked':''}>WLAN-Hupe und Leuchte (Shelly-Relais) je Feld</label>
+      ${sg.relay?Array.from({length:F},(_,i)=>`<label class="f">Feld ${i+1}<input id="sg-ip${i}" data-sigip="${i}" value="${sg.ips[i]||''}" style="width:130px"></label>`).join(''):''}</div>
+    <div class="bar"><span class="sub">Testen:</span>${Array.from({length:F},(_,i)=>`<button class="sm" data-act="sigtest" data-f="${i+1}">Feld ${i+1} · ${FIELD_NAME[i+1]}</button>`).join('')}</div>
+    <div><div class="sub" style="font-weight:600">Signalprotokoll</div>${ui.sigLog.map(l=>`<div class="row"><span>${l.t} · Feld ${l.field} · ${l.label}</span><span class="sub" style="font-size:12px">${l.sound?'Ton':'stumm'}${l.relay?` · <code>${l.relay}</code>`:''}</span></div>`).join('')||'<div class="sub">Noch keine Signale.</div>'}</div>
+    <p class="note">Ton gibt nur ein Gerät aus, auf dem „Ton aktivieren“ gedrückt wurde, am besten das Gericht-Tablet oder der Laptop an der Hallenanlage. Im fertigen Tool schickt der Hallen-Laptop bei 0:00 den Befehl ans Relais; im Mockup wird er nur protokolliert.</p>
+  </div>`}
 
 function vPlanung(){
   const m=S.meta;
@@ -537,6 +625,7 @@ function vLive(){
   ${!S.meta.autoShift&&maxD>0?'<button class="p" data-act="applydelay">Verzug in Plan übernehmen</button>':''}<button data-act="regen">Zeitplan neu berechnen</button></div>
   ${maxD>0?`<div class="alert">Verzug erkannt: bis zu ${maxD} min. ${S.meta.autoShift?'Nachfolgende Spiele, Anzeigetafel und Fan-App zeigen schon die neuen Zeiten.':'Automatisches Verschieben ist aus, die Zeiten bleiben wie geplant.'}</div>`:''}
   <div class="grid">${cards}</div>
+  ${sigPanel()}
   <p class="note">So simulierst du ein Turnier: oben „Autopilot“ einschalten und 60× wählen. Die Spiele starten von selbst, Tore und Strafen fallen zufällig, mit „Verzögerungen simulieren“ gibt es verspätete Anpfiffe und Unterbrechungen. Der Zeitplan rückt dann automatisch nach.</p></div>`;
 }
 
@@ -558,11 +647,12 @@ function vGericht(){
   <div class="bar"><span class="sub">${G.name} · Spiel ${g.no} · Feld ${g.field} · ${timeHTML(g)} ${delayPill(g)} · 2 × ${G.half} min, Pause ${G.pause} min</span><span class="sp"></span>
     ${S.sim.auto?'<span class="pill l">Autopilot aktiv</span>':g.auto?'<button data-act="autooff">Simulation stoppen</button>':'<button data-act="autoon">Dieses Spiel simulieren</button>'}</div>
   <div class="court">
-    <div class="timerbox">
+    <div class="timerbox">${flashHTML(g.field)}
       <div class="phase">${phaseLabel(g)}${g.resumeAt?' · Unterbrechung':''}</div>
       <div class="clock" data-clock="${g.id}">${clockText(g)}</div>
       <div class="bar" style="justify-content:center">${main}<button data-act="adj" data-d="-10000">−10 s</button><button data-act="adj" data-d="10000">+10 s</button>
-        ${g.phase==='h1'?'<button data-act="half">Halbzeit</button>':''}${g.phase==='h2'?'<button data-act="end">Spiel beenden</button>':''}</div>
+        ${g.phase==='h1'?'<button data-act="half">Halbzeit</button>':''}${g.phase==='h2'?'<button data-act="end">Spiel beenden</button>':''}<button class="hornbtn" data-act="horn">Hupe jetzt</button></div>
+      <div class="phase" style="text-transform:none;letter-spacing:0">Leertaste oder USB-Buzzer: Start / Stopp · Taste H: Hupe · ${soundState()}</div>
       <div class="score2">
         <div class="side"><div class="t">${tn(g.h)}</div><div class="s">${g.gh}</div>${sideBtns('h')}</div>
         <div class="side"><div class="t">${tn(g.a)}</div><div class="s">${g.ga}</div>${sideBtns('a')}</div>
@@ -591,7 +681,7 @@ function vTafel(){
   if(!g)return ctl+`<div class="board" style="margin-top:12px"><div class="meta"><span>${S.meta.bewerb} · ${S.meta.runde}</span><span>Feld ${ui.tField}</span></div><div class="last">Alle Spiele auf diesem Feld beendet</div>${qr}</div>`;
   const G=grp(g.gid),last=g.ev[g.ev.length-1];
   const pre=g.phase==='geplant'?`<div class="last">Anpfiff ${S.meta.autoShift&&delayOf(g)>0?'voraussichtlich '+hm(eff(g))+' (+'+delayOf(g)+' min)':'um '+hm(g.start)}</div>`:`<div class="last">${last?(last.t==='tor'?'Tor für '+tn(last.s==='h'?g.h:g.a):last.neutral?last.k:last.k+' · '+tn(last.s==='h'?g.h:g.a)):''}</div>`;
-  return ctl+`<div class="board" style="margin-top:12px">
+  return ctl+`<div class="board" style="margin-top:12px">${flashHTML(ui.tField)}
    <div class="meta"><span>${S.meta.bewerb} · ${S.meta.runde} · ${S.meta.ort}</span><span>Feld ${g.field} · ${G.name} · Spiel ${g.no}</span></div>
    <div class="main"><div><div class="team">${tn(g.h)}</div><div class="goals">${g.gh}</div></div>
      <div><div class="clock" data-clock="${g.id}">${clockText(g)}</div><div class="ph">${phaseLabel(g)}</div></div>
@@ -647,7 +737,8 @@ function vInfo(){
   }
   const lastEnd=Math.max(...S.games.map(g=>(FC[g.id]||{}).fe||0)),planEnd=Math.max(...S.games.map(g=>g.start+dur(g)));
   const lbl=x=>x==='live'?'Live':x==='plan'?'Spielplan':grp(x).name;
-  return ctl+`<div class="info" style="margin-top:12px">
+  const fl=Array.from({length:+S.meta.fields},(_,j)=>j+1).filter(f=>ui.flash[f]&&Date.now()<ui.flash[f].until&&ui.flash[f].kind!=='start');
+  return ctl+`<div class="info" style="margin-top:12px">${fl.map(f=>`<div class="iflash fc${f}" role="status">Feld ${f} · ${ui.flash[f].label}</div>`).join('')}
     <div class="ihead"><div><div class="kick">${kick}</div><h2>${title}</h2></div><div class="iclock"><span data-now-short>${hm(nowMin())}</span><span class="kick">${S.meta.bewerb}</span></div></div>
     ${body}
     <div class="foot">
@@ -797,6 +888,9 @@ const act={
   ungoal(d){const g=cur();if(d.s==='h'&&g.gh>0)g.gh--;if(d.s==='a'&&g.ga>0)g.ga--;save();render()},
   pen(d){const g=cur();g.ev.push({t:'strafe',k:d.k,s:d.s,half:g.half,at:fmtMs(elapsed(g)+999)});save();render();toast(d.k+' erfasst')},
   undo(){const g=cur();const e=g.ev.pop();if(e&&e.t==='tor'){e.s==='h'?g.gh--:g.ga--}save();render()},
+  soundtoggle(){ui.soundHere=!ui.soundHere;try{localStorage.setItem('radball-sound',ui.soundHere?'1':'0')}catch(e){}if(ui.soundHere){ensureAudio();setTimeout(()=>{play('start',1);render()},120)}render();toast(ui.soundHere?'Ton an diesem Gerät aktiviert':'Ton an diesem Gerät aus')},
+  sigtest(d){ensureAudio();signal('horn',+d.f,'Test');render()},
+  horn(){ensureAudio();const g=cur();signal('horn',g?g.field:ui.gField,'Hupe von Hand');render()},
   infonext(){const n=infoSlides().length;ui.infoIdx=(infoIdx(n)+1)%n;ui.infoStart=Date.now();render()},
   infoprev(){const n=infoSlides().length;ui.infoIdx=(infoIdx(n)-1+n)%n;ui.infoStart=Date.now();render()},
   infogo(d){ui.infoIdx=+d.i;ui.infoStart=Date.now();render()},
@@ -808,6 +902,13 @@ const act={
   push(d,el){toast(el.checked?'Benachrichtigungen an (im Mockup nur angedeutet)':'Benachrichtigungen aus')}
 };
 
+document.addEventListener('pointerdown',()=>{if(ui.soundHere&&!audioReady()){ensureAudio();setTimeout(()=>{const sb=document.getElementById('simbar');if(sb)sb.innerHTML=simBar()},150)}},true);
+document.addEventListener('keydown',e=>{
+  if(view()!=='gericht'||busyInput()||e.target.closest&&e.target.closest('button'))return;
+  const g=cur();if(!g)return;
+  if(e.code==='Space'){e.preventDefault();ensureAudio();if(g.runSince)act.stop();else if(g.phase!=='ende')act.start()}
+  else if(e.key==='h'||e.key==='H'){ensureAudio();act.horn()}
+});
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b||b.disabled)return;if(b.dataset.act==='sel'&&dragging)return;if(b.tagName==='INPUT'&&b.type!=='checkbox')return;act[b.dataset.act](b.dataset,b)});
 document.addEventListener('change',e=>{
   const t=e.target;
@@ -817,6 +918,8 @@ document.addEventListener('change',e=>{
   else if(t.dataset.brk){const b=S.breaks.find(x=>x.id===t.dataset.id);b[t.dataset.brk]=t.dataset.brk==='min'?+t.value:t.value;schedule();save();render()}
   else if(t.dataset.move){moveTeam(t.dataset.move,t.value)}
   else if(t.dataset.druck){ui.druckG=t.value;render()}
+  else if(t.dataset.sig){const k=t.dataset.sig;S.meta.sig[k]=t.type==='checkbox'?t.checked:+t.value;save();if(t.type!=='range')render();else{const l=t.closest('label');if(l)l.firstChild.textContent='Lautstärke '+t.value+' % '}}
+  else if(t.dataset.sigip){S.meta.sig.ips[+t.dataset.sigip]=t.value;save()}
   else if(t.dataset.info){const n=infoSlides().length;ui.infoIdx=infoIdx(n);ui.infoStart=Date.now();ui.infoSec=+t.value;t.blur();render()}
 });
 document.addEventListener('input',e=>{const t=e.target;if(t.dataset.gfield){const g=cur();if(g){g[t.dataset.gfield]=t.value;save()}}});
@@ -845,7 +948,8 @@ function updateClocks(){
   document.querySelectorAll('[data-now]').forEach(el=>el.textContent=hms(nowMs()));
   document.querySelectorAll('[data-now-short]').forEach(el=>el.textContent=hm(nowMin()));
   document.querySelectorAll('[data-progress]').forEach(el=>{const p=ui.infoPaused?0:((Date.now()-ui.infoStart)%(ui.infoSec*1000))/(ui.infoSec*1000);el.style.width=(p*100).toFixed(1)+'%'});
-  document.querySelectorAll('[data-clock]').forEach(el=>{const g=S.games.find(x=>x.id===el.dataset.clock);if(!g)return;el.textContent=clockText(g);el.classList.toggle('exp',(g.phase==='h1'||g.phase==='h2')&&remain(g)<=0&&g.status!=='beendet')});
+  document.querySelectorAll('[data-clock]').forEach(el=>{const g=S.games.find(x=>x.id===el.dataset.clock);if(!g)return;el.textContent=clockText(g);const run=(g.phase==='h1'||g.phase==='h2')&&g.status!=='beendet',r=remain(g);
+    el.classList.toggle('exp',run&&r<=0);el.classList.toggle('crit',run&&r>0&&r<=10000);el.classList.toggle('warn',run&&r>10000&&r<=S.meta.sig.warnMin*60000)});
 }
 let tk=0;
 function tick(){
@@ -856,6 +960,7 @@ function tick(){
     else if(g.runSince&&remain(g)<=0){g.elapsed=grp(g.gid).half*60000;g.runSince=null;ch=true;toast(`Feld ${g.field}: ${g.phase==='h1'?'1. Halbzeit':'Spielzeit'} abgelaufen`)}
   }
   if(ch)save();
+  if(checkSignals()&&['tafel','info','gericht','live'].includes(view())){updateClocks();safeRender();return}
   updateClocks();
   if(view()==='info'){const n=infoSlides().length;if(infoIdx(n)!==ui.lastInfo){safeRender();return}}
   if((ch||tk%4===0)&&['live','zeitplan','fan','tafel','info','gericht','spielplan','tabellen'].includes(view()))safeRender();
