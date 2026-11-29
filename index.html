@@ -298,7 +298,7 @@ function seed(){
   S={meta:{bewerb:'ASVÖ-Cup 2026',runde:'3. Runde',ort:'Dornbirn',datum:'Samstag, 28.11.2026',start:'09:00',fields:2,gapGroup:5,autoShift:true,sig:sigDefaults()},
      breaks:[{id:'b1',label:'Mittagspause',from:'12:00',min:30}],
      rounds:[{n:'1. Runde',o:'Höchst',d:'10.10.2026',done:true},{n:'2. Runde',o:'Mosnang',d:'07.11.2026',done:true},{n:'3. Runde',o:'Dornbirn',d:'28.11.2026',on:true}],
-     sim:{vAt:toMin('08:55'),realAt:Date.now(),speed:1,running:true,auto:false,driver:null,chaos:true},
+     sim:{vAt:toMin('08:55'),realAt:Date.now(),speed:1,running:true,auto:false,driver:null,chaos:true},sync:syncDefaults(),
      groups,teams,games:[]};
   groups.forEach(genGames);schedule();
   const firsts=[...S.games].sort((a,b)=>a.start-b.start||a.field-b.field).slice(0,4);
@@ -519,8 +519,18 @@ function flashHTML(field){const fl=ui.flash[field];if(!fl||Date.now()>fl.until)r
 
 /* ---------- Speichern / Sync ---------- */
 let bc=null;try{bc=new BroadcastChannel(KEY);bc.onmessage=e=>{S=e.data;FC=forecast();safeRender()}}catch(e){}
-function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}try{bc&&bc.postMessage(S)}catch(e){}}
-function load(){try{const s=localStorage.getItem(KEY);if(s){S=JSON.parse(s);if(S.sim&&S.breaks){if(!S.meta.sig)S.meta.sig=sigDefaults();if(!S.meta.sig.v2){S.meta.sig.hornLen=0.8;S.meta.sig.v2=true}return}}}catch(e){}seed()}
+/* Simulierter Abgleich Turnier-Laptop ⇄ Server: mit Internet geht jede Änderung sofort raus, ohne kommt sie in die Warteschlange */
+function syncDefaults(){return{online:true,queue:0,sent:0,last:null,snap:null,offAt:null}}
+function syncTrack(){if(!S.sync)S.sync=syncDefaults();const y=S.sync;if(y.online){y.sent++;y.last=nowMs()}else y.queue++}
+function syncState(){const y=S.sync||syncDefaults();return y.online?{cls:'l',txt:`Server verbunden · abgeglichen ${y.last?hms(y.last):'–'}`}:{cls:'x',txt:`Kein Internet · ${y.queue} Änderungen warten`}}
+function syncPanel(){const y=S.sync||syncDefaults(),st=syncState();
+  return `<div class="panel"><div class="bar"><h3>Abgleich mit dem Server</h3><span class="pill ${st.cls}">${st.txt}</span><span class="sp"></span>
+    <button data-act="net">${y.online?'Internet-Ausfall simulieren':'Internet wieder verbinden'}</button></div>
+    <div class="bar"><span class="pill n">${y.sent} Änderungen übertragen</span>${y.online?'':`<span class="pill d">offline seit ${hms(y.offAt)}</span>`}<span class="pill g">${S.meta.runde} wird in der Halle geführt · online nur lesbar</span></div>
+    <p class="note">${y.online?'Jede Eingabe in der Halle geht sofort an den Server. Fan-App und öffentliche Ergebnisse sind aktuell.':'In der Halle läuft alles weiter: Uhr, Buzzer, Tafel und Gericht hängen am Laptop. Die Fan-App zeigt den Stand vom Ausfall, bis die Verbindung zurück ist und die wartenden Änderungen nachgeschickt sind.'}</p>
+  </div>`}
+function save(){syncTrack();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}try{bc&&bc.postMessage(S)}catch(e){}}
+function load(){try{const s=localStorage.getItem(KEY);if(s){S=JSON.parse(s);if(S.sim&&S.breaks){if(!S.sync)S.sync=syncDefaults();if(!S.meta.sig)S.meta.sig=sigDefaults();if(!S.meta.sig.v2){S.meta.sig.hornLen=0.8;S.meta.sig.v2=true}return}}}catch(e){}seed()}
 function saveFav(){try{localStorage.setItem(FAVKEY,JSON.stringify(fav))}catch(e){}}
 function toast(t){const el=document.getElementById('toast');el.textContent=t;el.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>el.hidden=true,2800)}
 function view(){const h=location.hash.slice(1);return VIEWS.some(v=>v[0]===h)?h:'planung'}
@@ -550,7 +560,8 @@ function simBar(){const s=S.sim;
   <label><input type="checkbox" id="sim-auto" data-sim="auto" ${s.auto?'checked':''}>Autopilot spielt alle Spiele</label>
   <label><input type="checkbox" id="sim-chaos" data-sim="chaos" ${s.chaos?'checked':''}>Verzögerungen simulieren</label>
   <label><input type="checkbox" id="sim-shift" data-sim="autoShift" ${S.meta.autoShift?'checked':''}>Zeitplan automatisch verschieben</label>
-  <button class="sm ${ui.soundHere&&audioReady()?'p':''}" data-act="soundtoggle">${ui.soundHere?(audioReady()?'Ton an diesem Gerät: an':'Ton antippen zum Aktivieren'):'Ton an diesem Gerät: aus'}</button>`}
+  <button class="sm ${ui.soundHere&&audioReady()?'p':''}" data-act="soundtoggle">${ui.soundHere?(audioReady()?'Ton an diesem Gerät: an':'Ton antippen zum Aktivieren'):'Ton an diesem Gerät: aus'}</button>
+  <span class="pill ${syncState().cls}">${syncState().txt}</span><label><input type="checkbox" id="sim-net" data-net="1" ${(S.sync||{}).online!==false?'checked':''}>Internet in der Halle</label>`}
 function soundState(){return !S.meta.sig.on?'Signale aus':!ui.soundHere?'Ton an diesem Gerät aus':audioErr?'Ton vom Browser blockiert ('+audioErr+')':audioReady()?'Ton bereit ('+audioMode+')':'Ton noch nicht aktiviert'}
 function sigPanel(){const sg=S.meta.sig,F=+S.meta.fields;
   return `<div class="panel"><div class="bar"><h3>Signale in der Halle</h3><span class="pill ${ui.soundHere&&audioReady()?'l':'d'}">${soundState()}</span><span class="sp"></span>
@@ -575,7 +586,7 @@ function sigPanel(){const sg=S.meta.sig,F=+S.meta.fields;
 function vPlanung(){
   const m=S.meta;
   return `<div class="page">
-  <div class="bar"><h1>Planung</h1><span class="sp"></span><button data-act="reset">Demo zurücksetzen</button></div>
+  <div class="bar"><h1>Planung</h1><span class="pill n">wird auf dem Server konfiguriert und an den Turnier-Laptop übertragen</span><span class="sp"></span><button data-act="reset">Demo zurücksetzen</button></div>
   <div class="panel">
     <h3>Bewerb und Runden</h3>
     <div class="rounds">${S.rounds.map(r=>`<div class="rnd ${r.on?'on':''}"><b>${r.n}</b>${r.o} · ${r.d}${r.on?' · aktiv':' · gespielt'}</div>`).join('')}<button class="sm" data-act="toast" data-t="Im echten Tool: neue Runde anlegen">+ Runde</button></div>
@@ -670,6 +681,7 @@ function vLive(){
   ${!S.meta.autoShift&&maxD>0?'<button class="p" data-act="applydelay">Verzug in Plan übernehmen</button>':''}<button data-act="regen">Zeitplan neu berechnen</button></div>
   ${maxD>0?`<div class="alert">Verzug erkannt: bis zu ${maxD} min. ${S.meta.autoShift?'Nachfolgende Spiele, Anzeigetafel und Fan-App zeigen schon die neuen Zeiten.':'Automatisches Verschieben ist aus, die Zeiten bleiben wie geplant.'}</div>`:''}
   <div class="grid">${cards}</div>
+  ${syncPanel()}
   ${sigPanel()}
   <p class="note">So simulierst du ein Turnier: oben „Autopilot“ einschalten und 60× wählen. Die Spiele starten von selbst, Tore und Strafen fallen zufällig, mit „Verzögerungen simulieren“ gibt es verspätete Anpfiffe und Unterbrechungen. Der Zeitplan rückt dann automatisch nach.</p></div>`;
 }
@@ -805,7 +817,9 @@ function fanCard(g){
   return `<div class="fcard ${live?'live':''}"><div class="tm"><span>${timeHTML(g)} · Feld ${g.field} · ${G.name}</span><span>${delayPill(g)} ${st}</span></div>
    <div class="vs"><div class="t">${favBtn(g.h)} ${tn(g.h,1)}</div><div class="sc">${fin||live?g.gh+' : '+g.ga:'–'}</div><div class="t r">${tn(g.a,1)} ${favBtn(g.a)}</div></div></div>`;
 }
-function vFan(){
+/* Fan-App liest vom Server: ohne Internet in der Halle sieht sie den letzten abgeglichenen Stand */
+function vFan(){const y=S.sync;if(y&&!y.online&&y.snap){const real=S.games;S.games=y.snap;try{return vFanInner(true)}finally{S.games=real}}return vFanInner(false)}
+function vFanInner(stale){
   const tab=ui.fanTab,now=nowMin();
   const favGames=S.games.filter(g=>isFav(g.h)||isFav(g.a)).sort((a,b)=>eff(a)-eff(b));
   const nextFav=favGames.find(g=>g.phase==='geplant'&&eff(g)-now<=20&&eff(g)-now>=0);
@@ -840,7 +854,7 @@ function vFan(){
    <div class="phone">
      <div class="ph-top"><span data-now-short>${hm(nowMin())}</span><span>RV Sulz</span></div>
      <div class="ph-head"><b>${S.meta.bewerb}</b><span>${S.meta.runde} · ${S.meta.ort} · ${S.meta.datum}</span></div>
-     <div class="ph-scr" id="fansc">
+     <div class="ph-scr" id="fansc">${stale?`<div class="alert">Stand von ${hm((S.sync.offAt||nowMs())/60000)}. Die Halle ist gerade nicht mit dem Server verbunden.</div>`:""}
        ${ui.installed?'':`<div class="fcard" style="flex-direction:row;align-items:center;gap:10px"><span style="flex:1;font-size:13px">Turnier-App auf den Startbildschirm legen, dann geht sie auch ohne Browser auf.</span><button class="sm p" data-act="install">Installieren</button></div>`}
        ${body}
      </div>
@@ -933,6 +947,7 @@ const act={
   ungoal(d){const g=cur();if(d.s==='h'&&g.gh>0)g.gh--;if(d.s==='a'&&g.ga>0)g.ga--;save();render()},
   pen(d){const g=cur();g.ev.push({t:'strafe',k:d.k,s:d.s,half:g.half,at:fmtMs(elapsed(g)+999)});save();render();toast(d.k+' erfasst')},
   undo(){const g=cur();const e=g.ev.pop();if(e&&e.t==='tor'){e.s==='h'?g.gh--:g.ga--}save();render()},
+  net(){const y=S.sync||(S.sync=syncDefaults());if(y.online){y.online=false;y.offAt=nowMs();y.snap=JSON.parse(JSON.stringify(S.games));toast('Internet getrennt: Die Halle läuft weiter, Änderungen werden gesammelt')}else{const n=y.queue;y.sent+=n;y.online=true;y.queue=0;y.snap=null;y.offAt=null;toast(n+' Änderungen an den Server nachgeschickt')}save();render()},
   soundtoggle(){ui.soundHere=!ui.soundHere;try{localStorage.setItem('radball-sound',ui.soundHere?'1':'0')}catch(e){}if(ui.soundHere){ensureAudio();setTimeout(()=>{play('start',1);render()},120)}render();toast(ui.soundHere?'Ton an diesem Gerät aktiviert':'Ton an diesem Gerät aus')},
   sigtest(d){ensureAudio();signal('horn',+d.f,'Test');render()},
   horn(){ensureAudio();const g=cur();signal('horn',g?g.field:ui.gField,'Hupe von Hand');render()},
@@ -963,6 +978,7 @@ document.addEventListener('change',e=>{
   else if(t.dataset.brk){const b=S.breaks.find(x=>x.id===t.dataset.id);b[t.dataset.brk]=t.dataset.brk==='min'?+t.value:t.value;schedule();save();render()}
   else if(t.dataset.move){moveTeam(t.dataset.move,t.value)}
   else if(t.dataset.druck){ui.druckG=t.value;render()}
+  else if(t.dataset.net){act.net()}
   else if(t.dataset.sig){const k=t.dataset.sig;S.meta.sig[k]=t.type==='checkbox'?t.checked:+t.value;save();if(t.type!=='range')render();else{const l=t.closest('label');if(l)l.firstChild.textContent='Lautstärke '+t.value+' % '}}
   else if(t.dataset.sigip){S.meta.sig.ips[+t.dataset.sigip]=t.value;save()}
   else if(t.dataset.info){const n=infoSlides().length;ui.infoIdx=infoIdx(n);ui.infoStart=Date.now();ui.infoSec=+t.value;t.blur();render()}

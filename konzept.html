@@ -109,7 +109,7 @@ footer{font-size:13px;color:var(--grau);border-top:1px solid var(--line);padding
     <div><b>2 × 5–7 min</b><span>Spielzeit je Gruppe einstellbar</span></div>
     <div><b>1–3</b><span>Spielfelder parallel</span></div>
     <div><b>3 / 1 / 0</b><span>Punkte Sieg / Remis / Niederlage</span></div>
-    <div><b>offline</b><span>läuft am Hallen-Laptop ohne Internet</span></div>
+    <div><b>online + offline</b><span>Server als Zentrale, Halle läuft auch ohne Internet</span></div>
   </div>
 </header>
 
@@ -120,13 +120,20 @@ footer{font-size:13px;color:var(--grau);border-top:1px solid var(--line);padding
 </section>
 
 <section>
-  <h2><span class="nr">02</span>Hybrid-Betrieb</h2>
-  <p>Eine einzige App, die an zwei Orten laufen kann. Während des Turniers ist der Laptop in der Halle der Master, damit ein Internetausfall nichts stoppt.</p>
+  <h2><span class="nr">02</span>Server als Zentrale, Laptop in der Halle</h2>
+  <p>Alles wird auf dem Online-Server konfiguriert und dort dauerhaft gespeichert. Der Turnier-Laptop hält eine Kopie und gleicht laufend in beide Richtungen ab. Uhr, Buzzer und Anzeigetafel hängen nur am Laptop, deshalb stoppt ein Internetausfall in der Halle nichts.</p>
   <div class="grid">
-    <div class="box"><h3>Online-Server</h3><p>Planung vorab von zu Hause, öffentliche Ergebnisse und Live-Stand fürs Publikum am Handy. Betrieb z. B. als Docker-Container auf einer Subdomain der Vereinsseite.</p></div>
-    <div class="box key"><h3>Hallen-Laptop</h3><p>Dieselbe App lokal gestartet. Beamer, Tablets und Handys verbinden sich übers Hallen-WLAN auf <code>http://laptop:3000</code>. Kein Internet nötig.</p></div>
-    <div class="box"><h3>Abgleich</h3><p>„Auschecken“ holt das Turnier auf den Laptop und sperrt es online. „Einchecken“ spielt die Ergebnisse zurück. Mit Internet optional Live-Spiegelung, im Notfall eine JSON-Datei.</p></div>
+    <div class="box key"><h3>Online-Server = Zentrale</h3><p>Hier wird alles eingerichtet: Bewerbe, Runden, Mannschaften, Gruppen, Spielzeiten, Pausen, Benutzer und Signale. Von hier lesen die Fan-App und die öffentlichen Ergebnisse. Betrieb z. B. als Docker-Container auf einer Subdomain der Vereinsseite.</p></div>
+    <div class="box"><h3>Turnier-Laptop</h3><p>Dasselbe Programm in der Rolle „Halle“. Holt sich das Turnier vom Server. Gericht-Tablets, Anzeigetafel, Infoscreen und Buzzer verbinden sich übers Hallen-WLAN mit dem Laptop, ohne Internet.</p></div>
+    <div class="box"><h3>Laufender Abgleich</h3><p>Jede Eingabe ist ein Ereignis mit eindeutiger Nummer. Mit Internet ist ein Tor nach 1–2 Sekunden online. Ohne Internet sammelt der Laptop die Ereignisse und schickt sie nach. Kein manuelles Aus- und Einchecken.</p></div>
+    <div class="box"><h3>Klare Zuständigkeit</h3><p>Läuft ein Turniertag, führt der Laptop Spielstände, Uhr und Zeitplan dieser Runde. Online sind sie dann nur lesbar; Änderungen von außen werden vorgemerkt und der Turnierleitung zur Übernahme angezeigt.</p></div>
   </div>
+  <div class="chain" aria-label="Datenfluss">
+    <div class="node"><b>Online-Server</b><span>Konfiguration, Archiv, Fan-App</span></div><span class="arr">⇄</span>
+    <div class="node"><b>Turnier-Laptop</b><span>Kopie, laufender Abgleich</span></div><span class="arr">⇄</span>
+    <div class="node"><b>Hallen-WLAN</b><span>Tablets, Tafel, Buzzer</span></div>
+  </div>
+  <p class="note">Für kleine Turniere mit gutem Internet gibt es den einfachen Modus ohne Laptop: Die Hallengeräte verbinden sich direkt mit dem Server. Fällt der Laptop aus, holt sich ein Ersatz-Laptop den aktuellen Stand vom Server.</p>
   <div class="chain" aria-label="Geräte in der Halle">
     <div class="node"><b>Laptop</b><span>Server, Turnierleitung</span></div><span class="arr">→</span>
     <div class="node"><b>Beamer / TV</b><span>Anzeigetafel</span></div>
@@ -163,7 +170,7 @@ footer{font-size:13px;color:var(--grau);border-top:1px solid var(--line);padding
     <li><b>Zeitplan</b>nach der Reihenfolge der Gruppen auf 1–3 Felder verteilt</li>
     <li><b>Drucken</b>Turnierplan, Spielbögen je Gruppe, Aushang</li>
     <li><b>Live-Turnier</b>Timer, Tore, Strafen, Anzeigetafel, Verschieben</li>
-    <li><b>Abschluss</b>Tabellen, Zwischenstand, Einchecken online</li>
+    <li><b>Abschluss</b>Tabellen und Zwischenstand, online schon laufend abgeglichen</li>
   </ol>
 </section>
 
@@ -254,7 +261,7 @@ footer{font-size:13px;color:var(--grau);border-top:1px solid var(--line);padding
         <tr><td>3 Zeitplan und Felder</td><td>Generator für 1–3 Felder, Verschieben, Konfliktprüfung</td><td>fertiger Tagesplan</td></tr>
         <tr><td>4 Live-Betrieb</td><td>Timer, Gericht, Manager, Anzeigetafel, Echtzeit-Sync</td><td>Turnier live steuerbar</td></tr>
         <tr><td>5 Druck</td><td>Druck-Layouts</td><td>Spielbögen und Pläne als PDF</td></tr>
-        <tr><td>6 Hybrid</td><td>Laptop-Paket, Aus- und Einchecken, Offline-PWA</td><td>Betrieb in der Halle ohne Internet</td></tr>
+        <tr><td>6 Abgleich</td><td>Laptop-Rolle „Halle“, laufender Abgleich mit dem Server, Warteschlange ohne Internet, Offline-PWA</td><td>Halle läuft auch ohne Internet weiter</td></tr>
       </tbody>
     </table>
   </div>
