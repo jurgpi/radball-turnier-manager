@@ -255,7 +255,7 @@ const TAB=Math.random().toString(36).slice(2);
 const FAN_URL='https://turnier.rv-sulz.at/asvoe-cup-2026';
 const VIEWS=[['planung','Planung'],['spielplan','Spielplan'],['zeitplan','Zeitplan'],['live','Turnierleitung'],['gericht','Wettkampfgericht'],['tafel','Anzeigetafel'],['info','Infoscreen'],['fan','Fan-App'],['tabellen','Tabellen'],['druck','Druck']];
 let S,FC={},dragging=null;
-const ui={sel:null,gField:1,tField:1,cum:false,druckG:null,confirm:null,present:false,fanTab:'meine',fanG:'alle',installed:false,infoStart:Date.now(),infoIdx:0,infoPaused:false,infoSec:10,flash:{},sigLog:[],soundHere:false};
+const ui={sel:null,gField:1,tField:1,cum:false,druckG:null,confirm:null,present:false,fanTab:'meine',fanG:'alle',installed:false,infoStart:Date.now(),infoIdx:0,infoPaused:false,infoSec:10,flash:{},sigLog:[],soundHere:false,draft:{},wask:null,corr:null,dqask:false,nextG:null};
 try{ui.soundHere=localStorage.getItem('radball-sound')==='1'}catch(e){}
 let fav=[];try{fav=JSON.parse(localStorage.getItem(FAVKEY)||'[]')}catch(e){}
 
@@ -288,7 +288,7 @@ function seed(){
   ];
   const teams={};let k=0;
   groups.forEach(g=>{g.teams=g.teams.map(n=>{const id='t'+(k++);teams[id]={name:n,short:short(n),prev:{pts:(k*7)%14+2,gf:(k*5)%12+6,ga:(k*3)%10+5}};return id})});
-  S={meta:{bewerb:'ASVÖ-Cup 2026',runde:'3. Runde',ort:'Dornbirn',datum:'Samstag, 28.11.2026',start:'09:00',fields:2,gapGroup:5,autoShift:true,sig:sigDefaults()},
+  S={meta:{bewerb:'ASVÖ-Cup 2026',runde:'3. Runde',ort:'Dornbirn',datum:'Samstag, 28.11.2026',start:'09:00',fields:2,gapGroup:5,autoShift:true,woGoals:5,sig:sigDefaults()},
      breaks:[{id:'b1',label:'Mittagspause',from:'12:00',min:30}],
      rounds:[{n:'1. Runde',o:'Höchst',d:'10.10.2026',done:true},{n:'2. Runde',o:'Mosnang',d:'07.11.2026',done:true},{n:'3. Runde',o:'Dornbirn',d:'28.11.2026',on:true}],
      sim:{vAt:toMin('08:55'),realAt:Date.now(),speed:1,running:true,auto:false,driver:null,chaos:true},sync:syncDefaults(),
@@ -345,6 +345,7 @@ function forecast(){
   const now=nowMin(),out={},cur={},busy={};
   const list=[...S.games].sort((a,b)=>a.start-b.start||a.field-b.field);
   for(const g of list){
+    if(isVoid(g)){out[g.id]={fs:g.actualStart??g.start,fe:g.actualStart??g.start,ready:g.start,delay:0};continue}
     const G=grp(g.gid),d=dur(g),c=cur[g.field];let fs,fe,auto,ready=null;
     if(g.status==='beendet'){fs=g.actualStart??g.start;fe=g.actualEnd??fs+d;auto=fs}
     else if(g.phase!=='geplant'){fs=g.actualStart??g.start;fe=now+remTotal(g);auto=fs}
@@ -367,6 +368,7 @@ function delayOf(g){return FC[g.id]?FC[g.id].delay:0}
 function conflicts(){
   const c=new Set(),G=S.games;
   for(let i=0;i<G.length;i++)for(let j=i+1;j<G.length;j++){const a=G[i],b=G[j],as=eff(a),bs=eff(b);
+    if(isVoid(a)||isVoid(b))continue;
     if(!(as<bs+dur(b)&&bs<as+dur(a)))continue;
     if([a.h,a.a].some(t=>t===b.h||t===b.a)||a.field===b.field){c.add(a.id);c.add(b.id)}}
   return c;
@@ -379,13 +381,20 @@ function phaseLabel(g){return{geplant:'Vor Spielbeginn',h1:'1. Halbzeit',hp:'Hal
 function clockText(g){if(g.phase==='hp'&&g.pauseSince)return fmtMs(grp(g.gid).pause*60000-(nowMs()-g.pauseSince));return fmtMs(remain(g))}
 function timeHTML(g){const d=delayOf(g);if(g.status==='beendet')return hm(eff(g));return d>0&&S.meta.autoShift?`<s>${hm(g.start)}</s> <b>${hm(eff(g))}</b>`:hm(g.start)}
 function delayPill(g){const d=delayOf(g);if(g.status==='beendet'||g.phase!=='geplant')return'';return d>=1?`<span class="pill d">+${d} min</span>`:''}
+/* Sonderfälle: gestrichen (zählt nicht), w.o. = nicht angetreten (Wertung laut Einstellung), Disqualifikation */
+function isVoid(g){return !!(g.cancelled||g.wo)}
+function disqT(t){return S.teams[t]&&S.teams[t].disq}
+function resTxt(g){return g.cancelled?'gestrichen':g.status==='beendet'?`${g.gh} : ${g.ga}${g.wo?' w.o.':''}`:''}
+function logW(text){(S.wlog||(S.wlog=[])).unshift({t:hms(nowMs()),text});S.wlog=S.wlog.slice(0,40)}
 function standings(gid,cum){
   const G=grp(gid),rows={};
   G.teams.forEach(t=>{const p=cum?S.teams[t].prev:{pts:0,gf:0,ga:0};rows[t]={t,sp:0,s:0,u:0,n:0,gf:p.gf,ga:p.ga,pts:p.pts}});
-  S.games.filter(g=>g.gid===gid&&g.status==='beendet').forEach(g=>{const h=rows[g.h],a=rows[g.a];if(!h||!a)return;
+  S.games.filter(g=>g.gid===gid&&g.status==='beendet'&&!g.cancelled).forEach(g=>{const h=rows[g.h],a=rows[g.a];if(!h||!a)return;
+    const dh=disqT(g.h),da=disqT(g.a);if((dh&&dh.mode==='annul')||(da&&da.mode==='annul'))return;
     h.sp++;a.sp++;h.gf+=g.gh;h.ga+=g.ga;a.gf+=g.ga;a.ga+=g.gh;
     if(g.gh>g.ga){h.s++;a.n++;h.pts+=3}else if(g.gh<g.ga){a.s++;h.n++;a.pts+=3}else{h.u++;a.u++;h.pts++;a.pts++}});
-  return Object.values(rows).sort((x,y)=>y.pts-x.pts||(y.gf-y.ga)-(x.gf-x.ga)||y.gf-x.gf);
+  const all=Object.values(rows).sort((x,y)=>y.pts-x.pts||(y.gf-y.ga)-(x.gf-x.ga)||y.gf-x.gf);
+  return [...all.filter(r=>!disqT(r.t)),...all.filter(r=>disqT(r.t)).map(r=>Object.assign(r,{dq:true}))];
 }
 
 /* ---------- Autopilot: simuliert Spiele mit Toren, Strafen, Unterbrechungen und verspätetem Anpfiff ---------- */
@@ -523,7 +532,7 @@ function syncPanel(){const y=S.sync||syncDefaults(),st=syncState();
     <p class="note">${y.online?'Jede Eingabe in der Halle geht sofort an den Server. Fan-App und öffentliche Ergebnisse sind aktuell.':'In der Halle läuft alles weiter: Uhr, Buzzer, Tafel und Gericht hängen am Laptop. Die Fan-App zeigt den Stand vom Ausfall, bis die Verbindung zurück ist und die wartenden Änderungen nachgeschickt sind.'}</p>
   </div>`}
 function save(){syncTrack();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}try{bc&&bc.postMessage(S)}catch(e){}}
-function load(){try{const s=localStorage.getItem(KEY);if(s){S=JSON.parse(s);if(S.sim&&S.breaks){if(!S.sync)S.sync=syncDefaults();if(!S.meta.sig)S.meta.sig=sigDefaults();if(!S.meta.sig.v2){S.meta.sig.hornLen=0.8;S.meta.sig.v2=true}return}}}catch(e){}seed()}
+function load(){try{const s=localStorage.getItem(KEY);if(s){S=JSON.parse(s);if(S.sim&&S.breaks){if(!S.sync)S.sync=syncDefaults();if(S.meta.woGoals==null)S.meta.woGoals=5;if(!S.meta.sig)S.meta.sig=sigDefaults();if(!S.meta.sig.v2){S.meta.sig.hornLen=0.8;S.meta.sig.v2=true}return}}}catch(e){}seed()}
 function saveFav(){try{localStorage.setItem(FAVKEY,JSON.stringify(fav))}catch(e){}}
 function toast(t){const el=document.getElementById('toast');el.textContent=t;el.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>el.hidden=true,2800)}
 function view(){const h=location.hash.slice(1);return VIEWS.some(v=>v[0]===h)?h:'planung'}
@@ -624,7 +633,7 @@ function vSpielplan(){
   <div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(min(100%,440px),1fr))">${S.groups.map(G=>`
    <div class="panel"><div class="bar"><h3>${G.name}</h3><span class="pill g">2 × ${G.half} min</span></div>
    <div class="scroll"><table><thead><tr><th>Nr.</th><th>Zeit</th><th>Feld</th><th>Begegnung</th><th class="n">Ergebnis</th></tr></thead><tbody>
-   ${S.games.filter(g=>g.gid===G.id).sort((a,b)=>a.no-b.no).map(g=>`<tr class="${g.status==='beendet'?'done':''}"><td>Spiel ${g.no}</td><td>${timeHTML(g)} ${delayPill(g)}</td><td>${g.field}</td><td>${tn(g.h)} – ${tn(g.a)}</td><td class="n">${g.status==='beendet'?g.gh+' : '+g.ga:g.phase!=='geplant'?`<span class="pill l">${g.gh} : ${g.ga} live</span>`:'–'}</td></tr>`).join('')}
+   ${S.games.filter(g=>g.gid===G.id).sort((a,b)=>a.no-b.no).map(g=>`<tr class="${g.status==='beendet'?'done':''}"><td>Spiel ${g.no}</td><td>${timeHTML(g)} ${delayPill(g)}</td><td>${g.field}</td><td>${tn(g.h)} – ${tn(g.a)}</td><td class="n">${g.status==='beendet'?resTxt(g)+(g.corr&&g.corr.length?' <span class="pill d">korrigiert</span>':''):g.phase!=='geplant'?`<span class="pill l">${g.gh} : ${g.ga} live</span>`:'–'}</td></tr>`).join('')}
    </tbody></table></div></div>`).join('')}</div></div>`;
 }
 
@@ -683,7 +692,7 @@ function vGericht(){
   const F=+S.meta.fields;if(ui.gField>F)ui.gField=1;
   const g=current(ui.gField);
   const tabs=`<div class="bar">${Array.from({length:F},(_,i)=>`<button class="${ui.gField===i+1?'p':''}" data-act="gf" data-f="${i+1}">Feld ${i+1}</button>`).join('')}</div>`;
-  if(!g)return `<div class="page"><h1>Wettkampfgericht</h1>${tabs}<div class="panel">Alle Spiele auf Feld ${ui.gField} sind beendet.</div></div>`;
+  if(!g)return `<div class="page"><h1>Wettkampfgericht</h1>${tabs}<div class="panel">Alle Spiele auf Feld ${ui.gField} sind beendet.</div><div class="court">${nextPanel(ui.gField,null)}${wPanel(null)}</div></div>`;
   const G=grp(g.gid),running=!!g.runSince,auto=g.auto||S.sim.auto;
   let main;
   if(g.phase==='hp')main=`<button class="p big" data-act="start">2. Halbzeit starten</button>`;
@@ -714,14 +723,59 @@ function vGericht(){
       <div class="evlist">${g.ev.slice().reverse().map(e=>`<div class="row"><span>${e.at} · ${e.half}. HZ</span><span>${e.t==='tor'?'Tor '+tn(e.s==='h'?g.h:g.a,1):e.neutral?e.k:e.k+' '+tn(e.s==='h'?g.h:g.a,1)}</span></div>`).join('')||'<div class="sub">Noch keine Ereignisse.</div>'}</div>
       <label class="f">Vorkommnisse<textarea id="note-${g.id}" rows="3" data-gfield="note">${g.note}</textarea></label>
       <div class="bar"><label class="f">Zeitnehmer (Kürzel)<input id="zn-${g.id}" data-gfield="zn" value="${g.zn}" style="width:110px"></label><label class="f">Kommissär (Kürzel)<input id="ko-${g.id}" data-gfield="ko" value="${g.ko}" style="width:110px"></label></div>
-      <div><div class="sub" style="font-weight:600">Danach auf Feld ${g.field}</div>${upcoming(g.field,2).map(n=>`<div class="row"><span>${timeHTML(n)} · ${tn(n.h,1)} – ${tn(n.a,1)}</span>${delayPill(n)}</div>`).join('')||'<div class="sub">–</div>'}</div>
     </div>
-  </div></div>`;
+  </div>
+  <div class="court">${nextPanel(g.field,g)}${wPanel(g)}</div>
+  </div>`;
 }
+
+/* Wettkampfgericht: nächste Spiele (mit Gruppenfilter, Vorziehen) und Korrekturen/Sonderfälle */
+function esc(s){return String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+function draftV(id,def){return ui.draft[id]!=null?ui.draft[id]:def}
+function nextPanel(f,g){
+  const gf=ui.nextG||'feld';
+  const list=S.games.filter(x=>x.status!=='beendet'&&x!==g&&(gf==='feld'?x.field===f:x.gid===gf)).sort((a,b)=>eff(a)-eff(b)).slice(0,8);
+  const canPull=!g||g.phase==='geplant';
+  return `<div class="panel"><div class="bar"><h3>Nächste Spiele</h3></div>
+   <div class="chips">${[['feld','Feld '+f],...S.groups.map(G=>[G.id,G.name])].map(([k,l])=>`<button class="${gf===k?'on':''}" data-act="nextg" data-g="${k}">${l}</button>`).join('')}</div>
+   <div>${list.map(x=>`<div class="row" style="align-items:center;flex-wrap:wrap"><span>${timeHTML(x)} · Feld ${x.field} · ${grp(x.gid).name} ${x.no} · ${tn(x.h,1)} – ${tn(x.a,1)} ${delayPill(x)}</span>${canPull&&x.phase==='geplant'?`<button class="sm" data-act="pull" data-id="${x.id}">Jetzt auf Feld ${f}</button>`:''}</div>`).join('')||'<div class="sub">Keine offenen Spiele.</div>'}</div>
+   <p class="note">${canPull?`„Jetzt auf Feld ${f}“ zieht ein Spiel vor, etwa um mit einer anderen Gruppe zu beginnen. Der Zeitplan rückt danach automatisch nach.`:'Vorziehen geht wieder, sobald das laufende Spiel beendet ist.'}</p></div>`}
+function wPanel(g){
+  const fin=S.games.filter(x=>x.status==='beendet').sort((a,b)=>(b.actualEnd??b.start)-(a.actualEnd??a.start)).slice(0,8);
+  const W=+S.meta.woGoals||5;
+  const ask=ui.wask&&g?`<div class="inline-confirm">${ui.wask==='cancel'?`Spiel ${tn(g.h,1)} – ${tn(g.a,1)} streichen? Es zählt nicht für die Tabelle.`:`${tn(ui.wask==='wo-h'?g.h:g.a)} nicht angetreten: Wertung ${ui.wask==='wo-h'?'0 : '+W:W+' : 0'}.`}
+     <input id="w-grund" data-draft="1" placeholder="Grund (Pflicht)" value="${esc(draftV('w-grund',''))}" style="min-width:180px"><button class="sm p" data-act="wdo">Bestätigen</button><button class="sm" data-act="wno">Abbrechen</button></div>`:'';
+  const teams=S.groups.flatMap(G=>G.teams.filter(t=>!disqT(t)).map(t=>[t,`${tn(t)} (${G.name})`]));
+  const dqs=Object.keys(S.teams).filter(disqT);
+  return `<div class="panel"><div class="bar"><h3>Korrekturen und Sonderfälle</h3><span class="sp"></span><span class="pill g">nur Wettkampfgericht / Kommissär</span></div>
+   ${g&&g.phase==='geplant'?`<div class="bar"><span class="sub">Spiel ${tn(g.h,1)} – ${tn(g.a,1)}:</span>
+      <button class="sm" data-act="wask" data-k="wo-h">${tn(g.h,1)} nicht angetreten</button>
+      <button class="sm" data-act="wask" data-k="wo-a">${tn(g.a,1)} nicht angetreten</button>
+      <button class="sm" data-act="wask" data-k="cancel">Spiel streichen</button></div>`:g?`<div class="bar"><span class="sub">Laufendes Spiel:</span><button class="sm" data-act="wask" data-k="cancel">Spiel abbrechen und streichen</button></div>`:''}
+   ${ask}
+   <div><div class="sub" style="font-weight:600">Beendete Spiele korrigieren</div>
+   ${fin.map(x=>`<div class="row" style="align-items:center;flex-wrap:wrap"><span>${grp(x.gid).name} ${x.no} · ${tn(x.h,1)} – ${tn(x.a,1)}</span><span><b>${resTxt(x)}</b> ${x.corr&&x.corr.length?'<span class="pill d">korrigiert</span>':''} <button class="sm" data-act="corr" data-id="${x.id}">Korrigieren</button></span></div>
+     ${ui.corr===x.id?`<div class="inline-confirm" style="background:var(--en-h);color:var(--fg);align-items:end">
+       <label class="f">${tn(x.h,1)}<input type="number" min="0" max="30" id="c-h" data-draft="1" value="${esc(draftV('c-h',x.gh))}"></label>
+       <label class="f">${tn(x.a,1)}<input type="number" min="0" max="30" id="c-a" data-draft="1" value="${esc(draftV('c-a',x.ga))}"></label>
+       <label class="f">Grund<input id="c-grund" data-draft="1" value="${esc(draftV('c-grund',''))}" placeholder="z. B. Tor falsch zugeordnet"></label>
+       <button class="sm p" data-act="corrsave">Speichern</button>${isVoid(x)?'<button class="sm" data-act="corrlift">Sonderwertung aufheben</button>':''}<button class="sm" data-act="corrno">Abbrechen</button></div>`:''}`).join('')||'<div class="sub">Noch keine beendeten Spiele.</div>'}</div>
+   <div><div class="sub" style="font-weight:600">Disqualifikation</div>
+    <div class="bar" style="align-items:end">
+     <label class="f">Mannschaft<select id="dq-team" data-draft="1"><option value="">wählen …</option>${teams.map(([t,l])=>`<option value="${t}" ${draftV('dq-team','')===t?'selected':''}>${l}</option>`).join('')}</select></label>
+     <label class="f">Wertung<select id="dq-mode" data-draft="1"><option value="annul" ${draftV('dq-mode','annul')==='annul'?'selected':''}>Alle Spiele annullieren</option><option value="forfeit" ${draftV('dq-mode','')==='forfeit'?'selected':''}>Gespielte zählen, offene w.o. verloren</option></select></label>
+     <label class="f">Grund<input id="dq-grund" data-draft="1" value="${esc(draftV('dq-grund',''))}" placeholder="Pflicht"></label>
+     <button class="sm" style="color:var(--bad);border-color:var(--bad)" data-act="dqask">Disqualifizieren</button></div>
+    ${ui.dqask?`<div class="inline-confirm">${tn(draftV('dq-team',''))} wirklich disqualifizieren? ${draftV('dq-mode','annul')==='annul'?'Alle Spiele dieser Mannschaft zählen nicht mehr.':'Offene Spiele werden für die Gegner gewertet.'} <button class="sm p" data-act="dqdo">Ja, disqualifizieren</button><button class="sm" data-act="dqno">Abbrechen</button></div>`:''}
+    ${dqs.map(t=>`<div class="row" style="align-items:center"><span>${tn(t)} <span class="pill x">disq.</span> ${esc(S.teams[t].disq.gr)}</span><button class="sm" data-act="dqlift" data-t="${t}">Aufheben</button></div>`).join('')}
+   </div>
+   <div class="bar"><label class="f">Wertung bei Nichtantreten<select id="w-score" data-wo="1">${[3,5,10].map(n=>`<option value="${n}" ${W===n?'selected':''}>${n} : 0</option>`).join('')}</select></label><span class="sub">laut gültigem Reglement einstellen</span></div>
+   <div><div class="sub" style="font-weight:600">Protokoll der Wettkampfleitung</div>${(S.wlog||[]).map(l=>`<div class="row"><span>${l.t}</span><span style="text-align:right">${esc(l.text)}</span></div>`).join('')||'<div class="sub">Noch keine Einträge.</div>'}</div>
+  </div>`}
 
 function tableHTML(gid,cum,compact){
   return `<table><thead><tr><th>Rg.</th><th>Mannschaft</th><th class="n">Sp</th>${compact?'':'<th class="n">S</th><th class="n">U</th><th class="n">N</th>'}<th class="n">Tore</th><th class="n">TD</th><th class="n">Pkt</th></tr></thead><tbody>
-  ${standings(gid,cum).map((r,i)=>`<tr><td>${i+1}.</td><td>${tn(r.t)}</td><td class="n">${r.sp}</td>${compact?'':`<td class="n">${r.s}</td><td class="n">${r.u}</td><td class="n">${r.n}</td>`}<td class="n">${r.gf}:${r.ga}</td><td class="n">${r.gf-r.ga>0?'+':''}${r.gf-r.ga}</td><td class="n"><b>${r.pts}</b></td></tr>`).join('')}</tbody></table>`;
+  ${standings(gid,cum).map((r,i)=>`<tr><td>${r.dq?'–':(i+1)+'.'}</td><td>${tn(r.t)}${r.dq?' <span class="pill x">disq.</span>':''}</td><td class="n">${r.sp}</td>${compact?'':`<td class="n">${r.s}</td><td class="n">${r.u}</td><td class="n">${r.n}</td>`}<td class="n">${r.gf}:${r.ga}</td><td class="n">${r.gf-r.ga>0?'+':''}${r.gf-r.ga}</td><td class="n"><b>${r.pts}</b></td></tr>`).join('')}</tbody></table>`;
 }
 function vTafel(){
   const F=+S.meta.fields;if(ui.tField>F)ui.tField=1;
@@ -778,7 +832,7 @@ function vInfo(){
       <div style="display:flex;flex-direction:column;gap:16px;min-width:0">
         <div><div class="kick">Ergebnisse</div><table><tbody>
           ${runG.map(g=>`<tr class="hl"><td>live</td><td>${tn(g.h,1)} – ${tn(g.a,1)}</td><td class="n">${g.gh} : ${g.ga}</td></tr>`).join('')}
-          ${fin.map(g=>`<tr><td>Spiel ${g.no}</td><td>${tn(g.h,1)} – ${tn(g.a,1)}</td><td class="n"><b>${g.gh} : ${g.ga}</b></td></tr>`).join('')||(runG.length?'':'<tr><td colspan="3">Noch keine Ergebnisse</td></tr>')}
+          ${fin.map(g=>`<tr><td>Spiel ${g.no}</td><td>${tn(g.h,1)} – ${tn(g.a,1)}</td><td class="n"><b>${resTxt(g)}</b></td></tr>`).join('')||(runG.length?'':'<tr><td colspan="3">Noch keine Ergebnisse</td></tr>')}
         </tbody></table></div>
         <div><div class="kick">Nächste Spiele</div><table><tbody>
           ${nxt.map(g=>`<tr><td>${hm(eff(g))}${dly(g)}</td><td>Feld ${g.field}</td><td>${tn(g.h,1)} – ${tn(g.a,1)}</td></tr>`).join('')||'<tr><td colspan="3">Alle Spiele gespielt</td></tr>'}
@@ -806,9 +860,9 @@ function favBtn(t){return `<button class="fav ${isFav(t)?'on':''}" data-act="fav
 function fanCard(g){
   const live=g.phase!=='geplant'&&g.status!=='beendet',fin=g.status==='beendet',G=grp(g.gid);
   const until=Math.round(eff(g)-nowMin());
-  const st=fin?'<span class="pill g">Endstand</span>':live?`<span class="pill l">${phaseLabel(g)} · <span class="clock" data-clock="${g.id}">${clockText(g)}</span></span>`:until>0&&until<=60?`<span class="pill n">in ${until} min</span>`:'';
+  const st=fin?(g.cancelled?'<span class="pill x">gestrichen</span>':g.wo?'<span class="pill d">nicht angetreten</span>':'<span class="pill g">Endstand</span>'):live?`<span class="pill l">${phaseLabel(g)} · <span class="clock" data-clock="${g.id}">${clockText(g)}</span></span>`:until>0&&until<=60?`<span class="pill n">in ${until} min</span>`:'';
   return `<div class="fcard ${live?'live':''}"><div class="tm"><span>${timeHTML(g)} · Feld ${g.field} · ${G.name}</span><span>${delayPill(g)} ${st}</span></div>
-   <div class="vs"><div class="t">${favBtn(g.h)} ${tn(g.h,1)}</div><div class="sc">${fin||live?g.gh+' : '+g.ga:'–'}</div><div class="t r">${tn(g.a,1)} ${favBtn(g.a)}</div></div></div>`;
+   <div class="vs"><div class="t">${favBtn(g.h)} ${tn(g.h,1)}</div><div class="sc">${g.cancelled?'–':fin||live?g.gh+' : '+g.ga:'–'}</div><div class="t r">${tn(g.a,1)} ${favBtn(g.a)}</div></div></div>`;
 }
 /* Fan-App liest vom Server: ohne Internet in der Halle sieht sie den letzten abgeglichenen Stand */
 function vFan(){const y=S.sync;if(y&&!y.online&&y.snap){const real=S.games;S.games=y.snap;try{return vFanInner(true)}finally{S.games=real}}return vFanInner(false)}
@@ -831,7 +885,7 @@ function vFanInner(stale){
         ${r.on?S.groups.map(G=>`<details><summary>${G.name} <span class="pill g">${S.games.filter(g=>g.gid===G.id&&g.status==='beendet').length}/${S.games.filter(g=>g.gid===G.id).length}</span></summary>
           <div class="scroll">${tableHTML(G.id,false,true)}</div>
           <div class="sub" style="font-weight:600;margin-top:6px">Spiele</div>
-          ${S.games.filter(g=>g.gid===G.id).sort((a,b)=>a.no-b.no).map(g=>`<div class="row"><span>${hm(eff(g))} · ${tn(g.h,1)} – ${tn(g.a,1)}</span><span>${g.status==='beendet'?`<b>${g.gh} : ${g.ga}</b>`:g.phase!=='geplant'?`<span class="pill l">${g.gh} : ${g.ga}</span>`:delayPill(g)||'–'}</span></div>`).join('')}
+          ${S.games.filter(g=>g.gid===G.id).sort((a,b)=>a.no-b.no).map(g=>`<div class="row"><span>${hm(eff(g))} · ${tn(g.h,1)} – ${tn(g.a,1)}</span><span>${g.status==='beendet'?`<b>${resTxt(g)}</b>`:g.phase!=='geplant'?`<span class="pill l">${g.gh} : ${g.ga}</span>`:delayPill(g)||'–'}</span></div>`).join('')}
         </details>`).join(''):`<div class="sub" style="padding:4px 0 8px">Ergebnisse dieser Runde sind im fertigen Tool abrufbar.</div>`}
       </details>`).join('')}
       <details><summary>Zwischenstand nach ${S.meta.runde}</summary>${S.groups.map(G=>`<div class="sub" style="font-weight:600;margin-top:6px">${G.name}</div><div class="scroll">${tableHTML(G.id,true,true)}</div>`).join('')}</details>
@@ -944,6 +998,37 @@ const act={
   soundtoggle(){ui.soundHere=!ui.soundHere;try{localStorage.setItem('radball-sound',ui.soundHere?'1':'0')}catch(e){}if(ui.soundHere){ensureAudio();setTimeout(()=>{play('start',1);render()},120)}render();toast(ui.soundHere?'Ton an diesem Gerät aktiviert':'Ton an diesem Gerät aus')},
   sigtest(d){ensureAudio();signal('horn',+d.f,'Test');render()},
   horn(){ensureAudio();const g=cur();signal('horn',g?g.field:ui.gField,'Hupe von Hand');render()},
+  nextg(d){ui.nextG=d.g;render()},
+  pull(d){const x=S.games.find(y=>y.id===d.id),cg=current(ui.gField);if(!x)return;if(cg&&cg.phase!=='geplant')return toast('Erst das laufende Spiel beenden');
+    x.field=ui.gField;x.start=cg?cg.start-0.01:Math.ceil(nowMin());x.moved=true;logW(`${grp(x.gid).name} Spiel ${x.no} ${tn(x.h,1)} – ${tn(x.a,1)} auf Feld ${ui.gField} vorgezogen`);save();render();toast('Spiel vorgezogen')},
+  wask(d){ui.wask=d.k;render()},
+  wno(){ui.wask=null;render()},
+  wdo(){const g=cur();if(!g)return;const gr=String(ui.draft['w-grund']||'').trim();if(!gr)return toast('Bitte einen Grund angeben');
+    const k=ui.wask,W=+S.meta.woGoals||5;
+    Object.assign(g,{runSince:null,phase:'ende',status:'beendet',actualStart:nowMin(),actualEnd:nowMin(),auto:false});
+    if(k==='cancel'){g.cancelled=true;logW(`${grp(g.gid).name} Spiel ${g.no} ${tn(g.h,1)} – ${tn(g.a,1)} gestrichen. ${gr}`)}
+    else{const s=k==='wo-h'?'h':'a';g.wo=s;g.gh=s==='h'?0:W;g.ga=s==='h'?W:0;logW(`${grp(g.gid).name} Spiel ${g.no}: ${tn(s==='h'?g.h:g.a)} nicht angetreten, gewertet ${g.gh} : ${g.ga}. ${gr}`)}
+    ui.wask=null;delete ui.draft['w-grund'];save();render();toast('Eingetragen')},
+  corr(d){const x=S.games.find(y=>y.id===d.id);ui.corr=d.id;ui.draft['c-h']=x.gh;ui.draft['c-a']=x.ga;ui.draft['c-grund']='';render()},
+  corrno(){ui.corr=null;render()},
+  corrsave(){const x=S.games.find(y=>y.id===ui.corr);const gr=String(ui.draft['c-grund']||'').trim();if(!gr)return toast('Bitte einen Grund angeben');
+    const alt=resTxt(x);x.gh=Math.max(0,parseInt(ui.draft['c-h'],10)||0);x.ga=Math.max(0,parseInt(ui.draft['c-a'],10)||0);x.cancelled=false;
+    (x.corr||(x.corr=[])).push({at:hms(nowMs()),alt,neu:resTxt(x),gr});
+    logW(`Korrektur ${grp(x.gid).name} Spiel ${x.no} ${tn(x.h,1)} – ${tn(x.a,1)}: ${alt} → ${resTxt(x)}. ${gr}`);ui.corr=null;save();render();toast('Ergebnis korrigiert')},
+  corrlift(){const x=S.games.find(y=>y.id===ui.corr);const was=resTxt(x);
+    Object.assign(x,{cancelled:false,wo:null,byDq:false,status:'geplant',phase:'geplant',gh:0,ga:0,elapsed:0,half:1,actualStart:null,actualEnd:null,ev:[],late:null});
+    logW(`Sonderwertung aufgehoben: ${grp(x.gid).name} Spiel ${x.no} (${was}), Spiel wieder offen`);ui.corr=null;save();render()},
+  dqask(){const t=ui.draft['dq-team'],gr=String(ui.draft['dq-grund']||'').trim();if(!t)return toast('Bitte eine Mannschaft wählen');if(!gr)return toast('Bitte einen Grund angeben');ui.dqask=true;render()},
+  dqno(){ui.dqask=false;render()},
+  dqdo(){const t=ui.draft['dq-team'],mode=ui.draft['dq-mode']||'annul',gr=String(ui.draft['dq-grund']).trim(),W=+S.meta.woGoals||5;
+    S.teams[t].disq={mode,gr,at:hms(nowMs())};
+    S.games.filter(g=>(g.h===t||g.a===t)&&g.status!=='beendet').forEach(g=>{Object.assign(g,{runSince:null,phase:'ende',status:'beendet',actualStart:nowMin(),actualEnd:nowMin(),byDq:true,auto:false});
+      if(mode==='annul')g.cancelled=true;else{const s=g.h===t?'h':'a';g.wo=s;g.gh=s==='h'?0:W;g.ga=s==='h'?W:0}});
+    logW(`${tn(t)} disqualifiziert (${mode==='annul'?'alle Spiele annulliert':'offene Spiele w.o. verloren'}). ${gr}`);
+    ui.dqask=false;['dq-team','dq-grund','dq-mode'].forEach(k=>delete ui.draft[k]);save();render();toast(tn(t)+' disqualifiziert')},
+  dqlift(d){const t=d.t;delete S.teams[t].disq;
+    S.games.filter(g=>g.byDq&&(g.h===t||g.a===t)).forEach(g=>Object.assign(g,{cancelled:false,wo:null,byDq:false,status:'geplant',phase:'geplant',gh:0,ga:0,elapsed:0,half:1,actualStart:null,actualEnd:null,ev:[],late:null}));
+    logW(`Disqualifikation von ${tn(t)} aufgehoben`);save();render()},
   infonext(){const n=infoSlides().length;ui.infoIdx=(infoIdx(n)+1)%n;ui.infoStart=Date.now();render()},
   infoprev(){const n=infoSlides().length;ui.infoIdx=(infoIdx(n)-1+n)%n;ui.infoStart=Date.now();render()},
   infogo(d){ui.infoIdx=+d.i;ui.infoStart=Date.now();render()},
@@ -976,7 +1061,8 @@ document.addEventListener('change',e=>{
   else if(t.dataset.sigip){S.meta.sig.ips[+t.dataset.sigip]=t.value;save()}
   else if(t.dataset.info){const n=infoSlides().length;ui.infoIdx=infoIdx(n);ui.infoStart=Date.now();ui.infoSec=+t.value;t.blur();render()}
 });
-document.addEventListener('input',e=>{const t=e.target;if(t.dataset.gfield){const g=cur();if(g){g[t.dataset.gfield]=t.value;save()}}});
+document.addEventListener('change',e=>{const t=e.target;if(t.dataset.draft)ui.draft[t.id]=t.value;if(t.dataset.wo){S.meta.woGoals=+t.value;save();render()}});
+document.addEventListener('input',e=>{const t=e.target;if(t.dataset.draft){ui.draft[t.id]=t.value;return}if(t.dataset.gfield){const g=cur();if(g){g[t.dataset.gfield]=t.value;save()}}});
 function moveTeam(tid,to){
   const from=S.groups.find(g=>g.teams.includes(tid));if(!from||from.id===to)return;
   from.teams=from.teams.filter(x=>x!==tid);grp(to).teams.push(tid);
