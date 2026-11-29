@@ -193,6 +193,22 @@ label.chk{display:flex;align-items:center;gap:6px;font-size:13.5px;font-weight:5
 .nx-m b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .nx-m small{color:var(--grau);font-size:12px}
 .nx-d{color:var(--warn);font-weight:600}
+/* Wettkampfgericht für Touch: Ziele mind. 48 px, Hauptknöpfe deutlich größer, kein Doppeltipp-Zoom */
+.touch button,.touch .btn{min-height:48px;padding:10px 16px;font-size:15px;touch-action:manipulation;-webkit-user-select:none;user-select:none}
+.touch button.sm{min-height:44px;padding:8px 14px;font-size:14px}
+.touch button:active{transform:scale(.96)}
+@media (prefers-reduced-motion:reduce){.touch button:active{transform:none}}
+.touch input,.touch select,.touch textarea{min-height:44px;font-size:16px}
+.touch input[type=number]{width:84px}
+.touch .bar{gap:10px}
+.touch .timerbox .bar button{min-height:56px;min-width:64px;font-size:16px}
+.touch .timerbox button.big{min-height:72px;min-width:200px;font-size:22px;padding:12px 28px}
+.touch .side .bar{width:100%;flex-wrap:nowrap}
+.touch .side [data-act=goal]{flex:1;min-height:84px;font-size:26px;font-weight:700}
+.touch .side [data-act=ungoal]{min-height:84px;min-width:72px;font-size:28px}
+.touch .side [data-act=pen]{flex:1;min-height:52px;font-size:14px;padding:6px 8px}
+.touch .chips button{min-height:44px;padding:8px 16px;font-size:14px}
+.touch .nx-row{padding:10px 0}
 /* Infoscreen */
 .info{background:var(--tafel);color:var(--tafel-fg);border-radius:16px;padding:clamp(16px,3vw,36px);display:flex;flex-direction:column;gap:20px;min-height:560px}
 .info h2{font-size:clamp(30px,4.5vw,56px);color:var(--tafel-fg);font-weight:800}
@@ -705,7 +721,7 @@ function vGericht(){
   const F=+S.meta.fields;if(ui.gField>F)ui.gField=1;
   const g=current(ui.gField);
   const tabs=`<div class="bar">${Array.from({length:F},(_,i)=>`<button class="${ui.gField===i+1?'p':''}" data-act="gf" data-f="${i+1}">Feld ${i+1}</button>`).join('')}</div>`;
-  if(!g)return `<div class="page"><h1>Wettkampfgericht</h1>${tabs}<div class="panel">Alle Spiele auf Feld ${ui.gField} sind beendet.</div><div class="court">${nextPanel(ui.gField,null)}${wPanel(null)}</div></div>`;
+  if(!g)return `<div class="page touch"><h1>Wettkampfgericht</h1>${tabs}<div class="panel">Alle Spiele auf Feld ${ui.gField} sind beendet.</div><div class="court">${nextPanel(ui.gField,null)}${wPanel(null)}</div></div>`;
   const G=grp(g.gid),running=!!g.runSince,auto=g.auto||S.sim.auto;
   let main;
   if(g.phase==='hp')main=`<button class="p big" data-act="start">2. Halbzeit starten</button>`;
@@ -714,7 +730,7 @@ function vGericht(){
   const sideBtns=s=>`<div class="bar"><button data-act="goal" data-s="${s}">Tor +</button><button data-act="ungoal" data-s="${s}" aria-label="Tor abziehen">−</button></div>
     <div class="bar"><button class="sm" data-act="pen" data-s="${s}" data-k="Verwarnung">Verwarnung</button><button class="sm" data-act="pen" data-s="${s}" data-k="4-m-Strafstoß">4-m</button><button class="sm" data-act="pen" data-s="${s}" data-k="Ausschluss">Ausschluss</button></div>`;
   const c=ui.confirm==='end'?`<div class="inline-confirm">Spiel mit ${g.gh} : ${g.ga} beenden und Ergebnis sperren? <button class="sm p" data-act="end2">Ja, beenden</button><button class="sm" data-act="cancel">Abbrechen</button></div>`:'';
-  return `<div class="page">
+  return `<div class="page touch">
   <div class="bar"><h1>Wettkampfgericht</h1><span class="sp"></span>${tabs}</div>
   <div class="bar"><span class="sub">${G.name} · Spiel ${g.no} · Feld ${g.field} · ${timeHTML(g)} ${delayPill(g)} · 2 × ${G.half} min, Pause ${G.pause} min</span><span class="sp"></span>
     ${S.sim.auto?'<span class="pill l">Autopilot aktiv</span>':g.auto?'<button data-act="autooff">Simulation stoppen</button>':'<button data-act="autoon">Dieses Spiel simulieren</button>'}</div>
