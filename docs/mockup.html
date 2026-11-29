@@ -423,7 +423,7 @@ function autoStep(g){
 }
 
 /* ---------- Signale: Ton (im Browser erzeugt), Blinken auf Tafel/Infoscreen/Gericht, WLAN-Hupe (im Mockup nur protokolliert) ---------- */
-function sigDefaults(){return{on:true,vol:90,start:true,pauseWarn:true,hornLen:1.5,warnMin:1,relay:false,ips:['192.168.1.51','192.168.1.52','192.168.1.53']}}
+function sigDefaults(){return{on:true,vol:90,start:true,pauseWarn:true,hornLen:0.8,warnMin:1,relay:false,ips:['192.168.1.51','192.168.1.52','192.168.1.53']}}
 const FIELD_HZ=[0,466,392,330],FIELD_NAME=['','hoher Buzzer','mittlerer Buzzer','tiefer Buzzer'];
 /* Zwei Wege zum Ton: Web Audio (bevorzugt) und als Ersatz eine fertig berechnete WAV-Datei über <audio>.
    Ist Web Audio noch gesperrt, wird es nachgeholt statt still abzubrechen. */
@@ -449,7 +449,7 @@ function buzz(f,t,v,len){
 function strikes(kind,field){const f=FIELD_HZ[field]||262;
   if(kind==='start')return[[f,0,1,0.35]];
   if(kind==='warn')return[[f*1.5,0,0.6,0.12],[f*1.5,0.22,0.6,0.12]];
-  return[[f,0,1,Math.max(0.6,+S.meta.sig.hornLen||1.5)]]}
+  return[[f,0,1,Math.max(0.4,+S.meta.sig.hornLen||0.8)]]}
 const wavCache={};
 function wavURL(kind,field){
   const key=kind+field+'-'+S.meta.sig.hornLen;if(wavCache[key])return wavCache[key];
@@ -513,7 +513,7 @@ function flashHTML(field){const fl=ui.flash[field];if(!fl||Date.now()>fl.until)r
 /* ---------- Speichern / Sync ---------- */
 let bc=null;try{bc=new BroadcastChannel(KEY);bc.onmessage=e=>{S=e.data;FC=forecast();safeRender()}}catch(e){}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}try{bc&&bc.postMessage(S)}catch(e){}}
-function load(){try{const s=localStorage.getItem(KEY);if(s){S=JSON.parse(s);if(S.sim&&S.breaks){if(!S.meta.sig)S.meta.sig=sigDefaults();return}}}catch(e){}seed()}
+function load(){try{const s=localStorage.getItem(KEY);if(s){S=JSON.parse(s);if(S.sim&&S.breaks){if(!S.meta.sig)S.meta.sig=sigDefaults();if(!S.meta.sig.v2){S.meta.sig.hornLen=0.8;S.meta.sig.v2=true}return}}}catch(e){}seed()}
 function saveFav(){try{localStorage.setItem(FAVKEY,JSON.stringify(fav))}catch(e){}}
 function toast(t){const el=document.getElementById('toast');el.textContent=t;el.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>el.hidden=true,2800)}
 function view(){const h=location.hash.slice(1);return VIEWS.some(v=>v[0]===h)?h:'planung'}
@@ -555,7 +555,7 @@ function sigPanel(){const sg=S.meta.sig,F=+S.meta.fields;
     </div>
     <div class="bar">
       <label class="f">Lautstärke ${sg.vol} %<input type="range" id="sg-vol" min="0" max="100" step="5" data-sig="vol" value="${sg.vol}" style="width:160px"></label>
-      <label class="f">Länge Schlussbuzzer<select id="sg-len" data-sig="hornLen">${[1,1.5,2.5].map(x=>`<option value="${x}" ${+sg.hornLen===x?'selected':''}>${String(x).replace('.',',')} s</option>`).join('')}</select></label>
+      <label class="f">Länge Schlussbuzzer<select id="sg-len" data-sig="hornLen">${[0.6,0.8,1,1.5].map(x=>`<option value="${x}" ${+sg.hornLen===x?'selected':''}>${String(x).replace('.',',')} s</option>`).join('')}</select></label>
       <label class="f">Uhr wird gelb ab<select id="sg-warn" data-sig="warnMin">${[1,2].map(x=>`<option value="${x}" ${+sg.warnMin===x?'selected':''}>${x} min Restzeit</option>`).join('')}</select></label>
     </div>
     <div class="bar"><label class="chk"><input type="checkbox" id="sg-relay" data-sig="relay" ${sg.relay?'checked':''}>WLAN-Hupe und Leuchte (Shelly-Relais) je Feld</label>
