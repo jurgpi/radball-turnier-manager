@@ -174,6 +174,7 @@ body.present .app{max-width:none}
 .flash{position:absolute;inset:0;z-index:3;border-radius:inherit;display:grid;place-items:center;text-align:center;font-family:var(--display);font-weight:800;text-transform:uppercase;font-size:clamp(40px,9vw,120px);letter-spacing:.04em;color:#0C1E44;pointer-events:none}
 .flash.start{inset:auto 0 0 0;height:auto;padding:10px;font-size:clamp(18px,3vw,34px);border-radius:0 0 16px 16px}
 .flash.warn{inset:auto 0 0 0;padding:10px;font-size:clamp(18px,3vw,34px);border-radius:0 0 16px 16px}
+.flash.mini{inset:0 0 auto 0;padding:8px 12px;font-size:clamp(18px,2.6vw,26px);border-radius:14px 14px 0 0;animation:none}
 .fc1{background:#F2B33D}.fc2{background:#4FC3F7}.fc3{background:#F48FB1}
 .flash.end,.flash.horn{animation:flashblink .5s steps(2) 8}
 .iflash{border-radius:10px;padding:10px 16px;font-family:var(--display);font-weight:800;font-size:clamp(22px,3vw,36px);color:#0C1E44;text-transform:uppercase;animation:flashblink .5s steps(2) 8}
@@ -537,7 +538,7 @@ function signal(kind,field,label){
   const sg=S.meta.sig;
   if(kind==='start'&&!sg.start)return;
   if(kind==='warn'&&!sg.pauseWarn)return;
-  ui.flash[field]={kind,label,until:Date.now()+(kind==='start'?2500:kind==='warn'?4000:6000)};
+  ui.flash[field]={kind,label,until:Date.now()+(kind==='horn'?1500:kind==='start'?2500:kind==='warn'?4000:6000)};
   play(kind,field);
   let relay='';
   if(sg.on&&sg.relay&&(kind==='end'||kind==='horn'))relay=`http://${sg.ips[field-1]||'?'}/relay/0?turn=on&timer=${sg.hornLen}`;
@@ -564,7 +565,7 @@ function checkSignals(){
   }
   return fired;
 }
-function flashHTML(field){const fl=ui.flash[field];if(!fl||Date.now()>fl.until)return '';return `<div class="flash fc${field} ${fl.kind}" role="status">${fl.label}</div>`}
+function flashHTML(field,mini){const fl=ui.flash[field];if(!fl||Date.now()>fl.until||(mini&&fl.kind==='horn'&&Date.now()>fl.until-500))return '';return `<div class="flash fc${field} ${fl.kind}${mini?' mini':''}" role="status">${fl.label}</div>`}
 
 /* ---------- Speichern / Sync ---------- */
 let bc=null;try{bc=new BroadcastChannel(KEY);bc.onmessage=e=>{S=e.data;FC=forecast();safeRender()}}catch(e){}
@@ -753,7 +754,7 @@ function vGericht(){
   <div class="bar"><span class="sub">${G.name} · Spiel ${g.no} · Feld ${g.field} · ${timeHTML(g)} ${delayPill(g)} · 2 × ${G.half} min, Pause ${G.pause} min</span><span class="sp"></span>
     ${S.sim.auto?'<span class="pill l">Autopilot aktiv</span>':g.auto?'<button data-act="autooff">Simulation stoppen</button>':'<button data-act="autoon">Dieses Spiel simulieren</button>'}</div>
   <div class="court">
-    <div class="timerbox">${flashHTML(g.field)}
+    <div class="timerbox">${flashHTML(g.field,true)}
       <div class="phase">${phaseLabel(g)}${g.resumeAt?' · Unterbrechung':''}</div>
       <div class="clock" data-clock="${g.id}">${clockText(g)}</div>
       <div class="bar" style="justify-content:center">${main}<button data-act="adj" data-d="-10000">−10 s</button><button data-act="adj" data-d="10000">+10 s</button>
