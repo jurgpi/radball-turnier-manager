@@ -431,20 +431,21 @@ function autoStep(g){
 
 /* ---------- Signale: Ton (im Browser erzeugt), Blinken auf Tafel/Infoscreen/Gericht, WLAN-Hupe (im Mockup nur protokolliert) ---------- */
 function sigDefaults(){return{on:true,vol:70,start:true,pauseWarn:true,hornLen:2.5,warnMin:1,relay:false,ips:['192.168.1.51','192.168.1.52','192.168.1.53']}}
-const FIELD_HZ=[0,440,523,622],FIELD_NAME=['','1 Hupstoß','2 Hupstöße','3 Hupstöße'];
+const FIELD_HZ=[0,1319,1047,880],FIELD_NAME=['','heller Klang','mittlerer Klang','tiefer Klang'];
 let AC=null;
 function ensureAudio(){try{if(!AC)AC=new (window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume()}catch(e){AC=null}return !!AC}
 function audioReady(){return !!AC&&AC.state==='running'}
-function tone(freq,start,len,vol,type){const o=AC.createOscillator(),gn=AC.createGain();o.type=type;o.frequency.value=freq;
-  gn.gain.setValueAtTime(0,start);gn.gain.linearRampToValueAtTime(vol,start+0.02);gn.gain.setValueAtTime(vol,Math.max(start+0.03,start+len-0.05));gn.gain.linearRampToValueAtTime(0,start+len);
-  o.connect(gn);gn.connect(AC.destination);o.start(start);o.stop(start+len+0.05)}
+/* Glockenklang: Grundton plus leicht unharmonische Obertöne, schneller Anschlag, natürliches Ausklingen */
+function bell(f,t,v,d){
+  [[1,1,1],[2,.45,.6],[2.76,.3,.45],[5.4,.12,.25]].forEach(([r,a,k])=>{const o=AC.createOscillator(),gn=AC.createGain();o.type='sine';o.frequency.value=f*r;
+    gn.gain.setValueAtTime(0.0001,t);gn.gain.exponentialRampToValueAtTime(Math.max(0.0002,v*a),t+0.004);gn.gain.exponentialRampToValueAtTime(0.0001,t+d*k);
+    o.connect(gn);gn.connect(AC.destination);o.start(t);o.stop(t+d*k+0.05)})}
 function play(kind,field){
   if(!ui.soundHere||!audioReady()||!S.meta.sig.on)return;
-  const v=S.meta.sig.vol/100*0.3,t=AC.currentTime+0.02,f=FIELD_HZ[field]||440;
-  if(kind==='start')tone(f*2,t,0.14,v*0.6,'sine');
-  else if(kind==='warn'){tone(f*1.5,t,0.16,v,'sine');tone(f*1.5,t+0.28,0.16,v,'sine')}
-  else{const L=S.sim.speed>10&&kind!=='horn'?0.6:+S.meta.sig.hornLen,n=field||1,seg=n===1?L:L/n*0.75;
-    for(let i=0;i<n;i++){const s=t+i*(seg+0.2);tone(f,s,seg,v,'sawtooth');tone(f*1.26,s,seg,v*0.55,'square')}}
+  const v=S.meta.sig.vol/100*0.35,t=AC.currentTime+0.02,f=FIELD_HZ[field]||1047;
+  if(kind==='start')bell(f,t,v,0.9);                                  /* Anpfiff: ein kurzes Ding */
+  else if(kind==='warn')bell(f*1.5,t,v*0.45,0.35);                    /* Pause endet gleich: leises Tick */
+  else{bell(f*0.75,t,v,1.4);bell(f*0.75,t+0.32,v,1.8)}                /* Halbzeit / Spielende: Ding-Ding */
 }
 function signal(kind,field,label){
   const sg=S.meta.sig;
@@ -519,12 +520,12 @@ function sigPanel(){const sg=S.meta.sig,F=+S.meta.fields;
     <button class="${ui.soundHere?'':'p'}" data-act="soundtoggle">${ui.soundHere?'Ton an diesem Gerät ausschalten':'Ton an diesem Gerät aktivieren'}</button></div>
     <div class="bar">
       <label class="chk"><input type="checkbox" id="sg-on" data-sig="on" ${sg.on?'checked':''}>Signale an</label>
-      <label class="chk"><input type="checkbox" id="sg-start" data-sig="start" ${sg.start?'checked':''}>Kurzer Ton beim Anpfiff</label>
-      <label class="chk"><input type="checkbox" id="sg-pw" data-sig="pauseWarn" ${sg.pauseWarn?'checked':''}>Doppelton 30 s vor Ende der Halbzeitpause</label>
+      <label class="chk"><input type="checkbox" id="sg-start" data-sig="start" ${sg.start?'checked':''}>Klang beim Anpfiff</label>
+      <label class="chk"><input type="checkbox" id="sg-pw" data-sig="pauseWarn" ${sg.pauseWarn?'checked':''}>Leiser Hinweis 30 s vor Ende der Halbzeitpause</label>
     </div>
     <div class="bar">
       <label class="f">Lautstärke ${sg.vol} %<input type="range" id="sg-vol" min="0" max="100" step="5" data-sig="vol" value="${sg.vol}" style="width:160px"></label>
-      <label class="f">Hupdauer<select id="sg-len" data-sig="hornLen">${[1.5,2.5,3.5].map(x=>`<option value="${x}" ${+sg.hornLen===x?'selected':''}>${String(x).replace('.',',')} s</option>`).join('')}</select></label>
+      <label class="f">Dauer WLAN-Hupe<select id="sg-len" data-sig="hornLen">${[1.5,2.5,3.5].map(x=>`<option value="${x}" ${+sg.hornLen===x?'selected':''}>${String(x).replace('.',',')} s</option>`).join('')}</select></label>
       <label class="f">Uhr wird gelb ab<select id="sg-warn" data-sig="warnMin">${[1,2].map(x=>`<option value="${x}" ${+sg.warnMin===x?'selected':''}>${x} min Restzeit</option>`).join('')}</select></label>
     </div>
     <div class="bar"><label class="chk"><input type="checkbox" id="sg-relay" data-sig="relay" ${sg.relay?'checked':''}>WLAN-Hupe und Leuchte (Shelly-Relais) je Feld</label>
