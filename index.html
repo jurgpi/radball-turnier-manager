@@ -230,6 +230,10 @@ label.chk{display:flex;align-items:center;gap:6px;font-size:13.5px;font-weight:5
 .btngrid{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr))}
 .formgrid{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));align-items:end}
 .formgrid select,.formgrid input{width:100%}
+.touch .side .bar:last-child{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,.75fr) minmax(0,1.2fr);gap:8px}
+.touch .side .bar:last-child [data-act=pen]{font-size:13px;padding:4px 6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media (max-width:1100px){.touch .court{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:560px){.touch .score2{grid-template-columns:minmax(0,1fr)}}
 /* Infoscreen */
 .info{background:var(--tafel);color:var(--tafel-fg);border-radius:16px;padding:clamp(16px,3vw,36px);display:flex;flex-direction:column;gap:20px;min-height:560px}
 .info h2{font-size:clamp(30px,4.5vw,56px);color:var(--tafel-fg);font-weight:800}
