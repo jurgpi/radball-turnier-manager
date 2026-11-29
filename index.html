@@ -129,7 +129,8 @@ s{color:var(--grau)}
 @keyframes blink{50%{opacity:.35}}
 @media (prefers-reduced-motion:reduce){.timerbox .clock.exp{animation:none}}
 .timerbox .phase{font-size:13px;letter-spacing:.1em;text-transform:uppercase;color:var(--tafel-sub)}
-.score2{display:grid;grid-template-columns:1fr 1fr;gap:12px;width:100%}
+.score2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;width:100%}
+.score2>.side{min-width:0}
 .side{background:var(--tafel2);border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:8px;align-items:center}
 .side .t{font-family:var(--display);font-weight:600;font-size:20px}
 .side .s{font-family:var(--display);font-weight:800;font-size:64px;line-height:1}
@@ -210,12 +211,25 @@ label.chk{display:flex;align-items:center;gap:6px;font-size:13.5px;font-weight:5
 .touch .bar{gap:10px}
 .touch .timerbox .bar button{min-height:56px;min-width:64px;font-size:16px}
 .touch .timerbox button.big{min-height:72px;min-width:200px;font-size:22px;padding:12px 28px}
-.touch .side .bar{width:100%;flex-wrap:nowrap}
-.touch .side [data-act=goal]{flex:1;min-height:84px;font-size:26px;font-weight:700}
-.touch .side [data-act=ungoal]{min-height:84px;min-width:72px;font-size:28px}
-.touch .side [data-act=pen]{flex:1;min-height:52px;font-size:14px;padding:6px 8px}
+.touch .side .bar{width:100%;flex-wrap:nowrap;gap:8px;justify-content:center}
+.touch .side [data-act=goal]{flex:0 0 auto;width:140px;max-width:100%;min-height:72px;font-size:22px;font-weight:700}
+.touch .side [data-act=ungoal]{flex:0 0 auto;min-height:72px;min-width:56px;font-size:26px}
+.touch .side [data-act=pen]{flex:1 1 0;min-width:0;min-height:52px;font-size:14px;padding:6px 4px}
 .touch .chips button{min-height:44px;padding:8px 16px;font-size:14px}
 .touch .nx-row{padding:10px 0}
+/* Gericht-Fläche: klare Rangfolge statt gleicher Umrandungen */
+.touch .timerbox button{background:var(--tafel2);border-color:transparent;color:var(--tafel-fg)}
+.touch .timerbox button.p{background:var(--signal);color:#0C1E44}
+.touch .timerbox button.hornbtn{background:rgba(255,107,91,.16);color:#FF8A7A}
+.touch .side{gap:12px;padding:14px}
+.touch .side .s{font-size:72px}
+.touch .side [data-act=goal]{background:#FFFFFF;color:#0C1E44}
+.touch .side [data-act=ungoal]{background:transparent;border:1px solid #3b5590}
+.touch .side [data-act=pen]{background:var(--tafel);border:1px solid #2a3f6e;font-size:13px;white-space:normal;line-height:1.15}
+.touch .panel .row button.sm{min-width:118px}
+.btngrid{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr))}
+.formgrid{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));align-items:end}
+.formgrid select,.formgrid input{width:100%}
 /* Infoscreen */
 .info{background:var(--tafel);color:var(--tafel-fg);border-radius:16px;padding:clamp(16px,3vw,36px);display:flex;flex-direction:column;gap:20px;min-height:560px}
 .info h2{font-size:clamp(30px,4.5vw,56px);color:var(--tafel-fg);font-weight:800}
@@ -298,7 +312,7 @@ let fav=[];try{fav=JSON.parse(localStorage.getItem(FAVKEY)||'[]')}catch(e){}
 /* ---------- Hilfen ---------- */
 function short(n){return n.replace('Dornbirn','D´birn').replace('Mosnang','Mo')}
 function toMin(s){const[a,b]=String(s).split(':').map(Number);return a*60+(b||0)}
-function hm(m){m=Math.round(m);return String(Math.floor(m/60)).padStart(2,'0')+':'+String(((m%60)+60)%60).padStart(2,'0')}
+function hm(m){m=((Math.round(m)%1440)+1440)%1440;return String(Math.floor(m/60)).padStart(2,'0')+':'+String(((m%60)+60)%60).padStart(2,'0')}
 function hms(ms){const s=Math.floor(ms/1000);return String(Math.floor(s/3600)).padStart(2,'0')+':'+String(Math.floor(s/60)%60).padStart(2,'0')+':'+String(s%60).padStart(2,'0')}
 function fmtMs(ms){const s=Math.ceil(Math.max(0,ms)/1000);return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')}
 function grp(id){return S.groups.find(g=>g.id===id)}
@@ -791,7 +805,7 @@ function wPanel(g){
   const teams=S.groups.flatMap(G=>G.teams.filter(t=>!disqT(t)).map(t=>[t,`${tn(t)} (${G.name})`]));
   const dqs=Object.keys(S.teams).filter(disqT);
   return `<div class="panel"><div class="bar"><h3>Korrekturen und Sonderfälle</h3><span class="sp"></span><span class="pill g">nur Wettkampfgericht / Kommissär</span></div>
-   ${g&&g.phase==='geplant'?`<div class="bar"><span class="sub">Spiel ${tn(g.h,1)} – ${tn(g.a,1)}:</span>
+   ${g&&g.phase==='geplant'?`<div class="sub">Spiel ${tn(g.h,1)} – ${tn(g.a,1)}</div><div class="btngrid">
       <button class="sm" data-act="wask" data-k="wo-h">${tn(g.h,1)} nicht angetreten</button>
       <button class="sm" data-act="wask" data-k="wo-a">${tn(g.a,1)} nicht angetreten</button>
       <button class="sm" data-act="wask" data-k="cancel">Spiel streichen</button></div>`:g?`<div class="bar"><span class="sub">Laufendes Spiel:</span><button class="sm" data-act="wask" data-k="cancel">Spiel abbrechen und streichen</button></div>`:''}
@@ -804,7 +818,7 @@ function wPanel(g){
        <label class="f">Grund<input id="c-grund" data-draft="1" value="${esc(draftV('c-grund',''))}" placeholder="z. B. Tor falsch zugeordnet"></label>
        <button class="sm p" data-act="corrsave">Speichern</button>${isVoid(x)?'<button class="sm" data-act="corrlift">Sonderwertung aufheben</button>':''}<button class="sm" data-act="corrno">Abbrechen</button></div>`:''}`).join('')||'<div class="sub">Noch keine beendeten Spiele.</div>'}</div>
    <div><div class="sub" style="font-weight:600">Disqualifikation</div>
-    <div class="bar" style="align-items:end">
+    <div class="formgrid">
      <label class="f">Mannschaft<select id="dq-team" data-draft="1"><option value="">wählen …</option>${teams.map(([t,l])=>`<option value="${t}" ${draftV('dq-team','')===t?'selected':''}>${l}</option>`).join('')}</select></label>
      <label class="f">Wertung<select id="dq-mode" data-draft="1"><option value="annul" ${draftV('dq-mode','annul')==='annul'?'selected':''}>Alle Spiele annullieren</option><option value="forfeit" ${draftV('dq-mode','')==='forfeit'?'selected':''}>Gespielte zählen, offene w.o. verloren</option></select></label>
      <label class="f">Grund<input id="dq-grund" data-draft="1" value="${esc(draftV('dq-grund',''))}" placeholder="Pflicht"></label>
