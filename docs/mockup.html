@@ -423,22 +423,58 @@ function autoStep(g){
 }
 
 /* ---------- Signale: Ton (im Browser erzeugt), Blinken auf Tafel/Infoscreen/Gericht, WLAN-Hupe (im Mockup nur protokolliert) ---------- */
-function sigDefaults(){return{on:true,vol:70,start:true,pauseWarn:true,hornLen:2.5,warnMin:1,relay:false,ips:['192.168.1.51','192.168.1.52','192.168.1.53']}}
-const FIELD_HZ=[0,1319,1047,880],FIELD_NAME=['','heller Klang','mittlerer Klang','tiefer Klang'];
-let AC=null;
-function ensureAudio(){try{if(!AC)AC=new (window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume()}catch(e){AC=null}return !!AC}
-function audioReady(){return !!AC&&AC.state==='running'}
-/* Glockenklang: Grundton plus leicht unharmonische Obertöne, schneller Anschlag, natürliches Ausklingen */
-function bell(f,t,v,d){
-  [[1,1,1],[2,.45,.6],[2.76,.3,.45],[5.4,.12,.25]].forEach(([r,a,k])=>{const o=AC.createOscillator(),gn=AC.createGain();o.type='sine';o.frequency.value=f*r;
-    gn.gain.setValueAtTime(0.0001,t);gn.gain.exponentialRampToValueAtTime(Math.max(0.0002,v*a),t+0.004);gn.gain.exponentialRampToValueAtTime(0.0001,t+d*k);
-    o.connect(gn);gn.connect(AC.destination);o.start(t);o.stop(t+d*k+0.05)})}
-function play(kind,field){
-  if(!ui.soundHere||!audioReady()||!S.meta.sig.on)return;
-  const v=S.meta.sig.vol/100*0.35,t=AC.currentTime+0.02,f=FIELD_HZ[field]||1047;
-  if(kind==='start')bell(f,t,v,0.9);                                  /* Anpfiff: ein kurzes Ding */
-  else if(kind==='warn')bell(f*1.5,t,v*0.45,0.35);                    /* Pause endet gleich: leises Tick */
-  else{bell(f*0.75,t,v,1.4);bell(f*0.75,t+0.32,v,1.8)}                /* Halbzeit / Spielende: Ding-Ding */
+function sigDefaults(){return{on:true,vol:90,start:true,pauseWarn:true,hornLen:1.5,warnMin:1,relay:false,ips:['192.168.1.51','192.168.1.52','192.168.1.53']}}
+const FIELD_HZ=[0,330,262,220],FIELD_NAME=['','hoher Buzzer','mittlerer Buzzer','tiefer Buzzer'];
+/* Zwei Wege zum Ton: Web Audio (bevorzugt) und als Ersatz eine fertig berechnete WAV-Datei über <audio>.
+   Ist Web Audio noch gesperrt, wird es nachgeholt statt still abzubrechen. */
+let AC=null,audioMode='aus',audioErr='';
+function ensureAudio(){
+  try{if(!AC)AC=new (window.AudioContext||window.webkitAudioContext)();
+    if(AC.state!=='running')AC.resume().then(()=>{audioMode='Web Audio';audioErr=''}).catch(e=>{audioErr=e.name||'gesperrt'});
+    const b=AC.createBuffer(1,1,22050),s=AC.createBufferSource();s.buffer=b;s.connect(AC.destination);s.start(0);
+    if(AC.state==='running')audioMode='Web Audio';
+  }catch(e){AC=null;audioErr=e.name||'kein Web Audio'}
+  return !!AC}
+function audioReady(){return (!!AC&&AC.state==='running')||audioMode==='Ersatz'}
+function out(){if(!AC._out){const c=AC.createDynamicsCompressor();c.threshold.value=-14;c.knee.value=6;c.ratio.value=4;c.attack.value=0.002;c.release.value=0.25;c.connect(AC.destination);AC._out=c}return AC._out}
+/* Buzzer wie in der Sporthalle: zwei leicht verstimmte Sägezähne plus Rechteck eine Oktave tiefer,
+   etwas gedämpft, mit festem Pegel und hartem Ein- und Aussetzen */
+const BUZZ=[['sawtooth',1,1],['sawtooth',1.012,.8],['square',.5,.5]];
+function buzz(f,t,v,len){
+  const lp=AC.createBiquadFilter();lp.type='lowpass';lp.frequency.value=2800;lp.Q.value=0.8;lp.connect(out());
+  const gn=AC.createGain();gn.gain.setValueAtTime(0.0001,t);gn.gain.exponentialRampToValueAtTime(v,t+0.012);gn.gain.setValueAtTime(v,t+len-0.04);gn.gain.exponentialRampToValueAtTime(0.0001,t+len);gn.connect(lp);
+  BUZZ.forEach(([ty,r,a])=>{const o=AC.createOscillator(),g2=AC.createGain();o.type=ty;o.frequency.value=f*r;g2.gain.value=a*0.35;o.connect(g2);g2.connect(gn);o.start(t);o.stop(t+len+0.05)})}
+/* [Frequenz, Versatz s, Pegel, Länge s] */
+function strikes(kind,field){const f=FIELD_HZ[field]||262;
+  if(kind==='start')return[[f,0,1,0.35]];
+  if(kind==='warn')return[[f*1.5,0,0.6,0.12],[f*1.5,0.22,0.6,0.12]];
+  return[[f,0,1,Math.max(0.6,+S.meta.sig.hornLen||1.5)]]}
+const wavCache={};
+function wavURL(kind,field){
+  const key=kind+field+'-'+S.meta.sig.hornLen;if(wavCache[key])return wavCache[key];
+  const sr=22050,st=strikes(kind,field),len=Math.ceil(sr*Math.max(...st.map(s=>s[1]+s[3]))+sr*0.1),d=new Float32Array(len);
+  const saw=x=>2*(x-Math.floor(x+0.5)),sq=x=>(x-Math.floor(x))<0.5?1:-1;
+  st.forEach(([f,off,a,dd])=>{const o=Math.floor(off*sr),T=Math.floor(dd*sr),ed=0.04*sr;for(let i=0;i<T&&o+i<len;i++){const env=Math.min(1,i/(0.012*sr),(T-i)/ed);const x=f*i/sr;d[o+i]+=a*env*(saw(x)+0.8*saw(x*1.012)+0.5*sq(x*0.5))}});
+  let p=0;for(let i=0;i<len;i++){p+=0.55*(d[i]-p);d[i]=p}
+  let mx=0;for(const x of d)mx=Math.max(mx,Math.abs(x));
+  const buf=new DataView(new ArrayBuffer(44+len*2)),ws=(p,s)=>{for(let i=0;i<s.length;i++)buf.setUint8(p+i,s.charCodeAt(i))};
+  ws(0,'RIFF');buf.setUint32(4,36+len*2,true);ws(8,'WAVEfmt ');buf.setUint32(16,16,true);buf.setUint16(20,1,true);buf.setUint16(22,1,true);buf.setUint32(24,sr,true);buf.setUint32(28,sr*2,true);buf.setUint16(32,2,true);buf.setUint16(34,16,true);ws(36,'data');buf.setUint32(40,len*2,true);
+  for(let i=0;i<len;i++)buf.setInt16(44+i*2,Math.round(d[i]/(mx||1)*0.9*32767),true);
+  let bin='';const u=new Uint8Array(buf.buffer);for(let i=0;i<u.length;i+=8192)bin+=String.fromCharCode.apply(null,u.subarray(i,i+8192));
+  return wavCache[key]='data:audio/wav;base64,'+btoa(bin)}
+function playFallback(kind,field){
+  try{const a=new Audio(wavURL(kind,field));a.volume=Math.min(1,S.meta.sig.vol/100);
+    a.play().then(()=>{audioMode='Ersatz';audioErr=''}).catch(e=>{audioErr=e.name||'blockiert'})}catch(e){audioErr=e.name||'kein Audio'}}
+function playNow(kind,field){
+  const v=S.meta.sig.vol/100*0.7,t=AC.currentTime+0.03;
+  strikes(kind,field).forEach(([f,off,a,d])=>buzz(f,t+off,v*a,d))}
+function play(kind,field,force){
+  if(!force&&(!ui.soundHere||!S.meta.sig.on))return;
+  if(AC&&AC.state==='running'){playNow(kind,field);return}
+  if(AC){let done=false;const once=fn=>{if(!done){done=true;fn()}};
+    AC.resume().then(()=>once(()=>{if(AC.state==='running'){audioMode='Web Audio';playNow(kind,field)}else playFallback(kind,field)})).catch(()=>once(()=>playFallback(kind,field)));
+    setTimeout(()=>once(()=>playFallback(kind,field)),250);return}
+  playFallback(kind,field);
 }
 function signal(kind,field,label){
   const sg=S.meta.sig;
@@ -507,18 +543,18 @@ function simBar(){const s=S.sim;
   <label><input type="checkbox" id="sim-chaos" data-sim="chaos" ${s.chaos?'checked':''}>Verzögerungen simulieren</label>
   <label><input type="checkbox" id="sim-shift" data-sim="autoShift" ${S.meta.autoShift?'checked':''}>Zeitplan automatisch verschieben</label>
   <button class="sm ${ui.soundHere&&audioReady()?'p':''}" data-act="soundtoggle">${ui.soundHere?(audioReady()?'Ton an diesem Gerät: an':'Ton antippen zum Aktivieren'):'Ton an diesem Gerät: aus'}</button>`}
-function soundState(){return !S.meta.sig.on?'Signale aus':!ui.soundHere?'Ton an diesem Gerät aus':audioReady()?'Ton bereit':'Ton noch nicht aktiviert'}
+function soundState(){return !S.meta.sig.on?'Signale aus':!ui.soundHere?'Ton an diesem Gerät aus':audioErr?'Ton vom Browser blockiert ('+audioErr+')':audioReady()?'Ton bereit ('+audioMode+')':'Ton noch nicht aktiviert'}
 function sigPanel(){const sg=S.meta.sig,F=+S.meta.fields;
   return `<div class="panel"><div class="bar"><h3>Signale in der Halle</h3><span class="pill ${ui.soundHere&&audioReady()?'l':'d'}">${soundState()}</span><span class="sp"></span>
     <button class="${ui.soundHere?'':'p'}" data-act="soundtoggle">${ui.soundHere?'Ton an diesem Gerät ausschalten':'Ton an diesem Gerät aktivieren'}</button></div>
     <div class="bar">
       <label class="chk"><input type="checkbox" id="sg-on" data-sig="on" ${sg.on?'checked':''}>Signale an</label>
-      <label class="chk"><input type="checkbox" id="sg-start" data-sig="start" ${sg.start?'checked':''}>Klang beim Anpfiff</label>
-      <label class="chk"><input type="checkbox" id="sg-pw" data-sig="pauseWarn" ${sg.pauseWarn?'checked':''}>Leiser Hinweis 30 s vor Ende der Halbzeitpause</label>
+      <label class="chk"><input type="checkbox" id="sg-start" data-sig="start" ${sg.start?'checked':''}>Kurzer Buzzer beim Anpfiff</label>
+      <label class="chk"><input type="checkbox" id="sg-pw" data-sig="pauseWarn" ${sg.pauseWarn?'checked':''}>Doppel-Buzz 30 s vor Ende der Halbzeitpause</label>
     </div>
     <div class="bar">
       <label class="f">Lautstärke ${sg.vol} %<input type="range" id="sg-vol" min="0" max="100" step="5" data-sig="vol" value="${sg.vol}" style="width:160px"></label>
-      <label class="f">Dauer WLAN-Hupe<select id="sg-len" data-sig="hornLen">${[1.5,2.5,3.5].map(x=>`<option value="${x}" ${+sg.hornLen===x?'selected':''}>${String(x).replace('.',',')} s</option>`).join('')}</select></label>
+      <label class="f">Länge Schlussbuzzer<select id="sg-len" data-sig="hornLen">${[1,1.5,2.5].map(x=>`<option value="${x}" ${+sg.hornLen===x?'selected':''}>${String(x).replace('.',',')} s</option>`).join('')}</select></label>
       <label class="f">Uhr wird gelb ab<select id="sg-warn" data-sig="warnMin">${[1,2].map(x=>`<option value="${x}" ${+sg.warnMin===x?'selected':''}>${x} min Restzeit</option>`).join('')}</select></label>
     </div>
     <div class="bar"><label class="chk"><input type="checkbox" id="sg-relay" data-sig="relay" ${sg.relay?'checked':''}>WLAN-Hupe und Leuchte (Shelly-Relais) je Feld</label>
