@@ -26,6 +26,6 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          npm run check 2>&1 | tee check.log || { echo "::error title=Typprüfung::$(grep -E 'ERROR|Error|error' check.log | head -20 | tr '\n' ' ' | cut -c1-3000)"; exit 1; }
+          npm run check 2>&1 | tee check.log || { echo "::error title=Typprüfung::$(tail -c 2500 check.log | tr '\n\r' '  ')"; exit 1; }
       - run: npm test
       - run: npm run build
