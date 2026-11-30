@@ -1,13 +1,28 @@
 <script lang="ts">
+	import { onDestroy, onMount } from 'svelte';
+	import { invalidateAll } from '$app/navigation';
+	import { liveVerbindung } from '#lib/client/live.svelte.ts';
 	import type { PageProps } from './$types';
 	let { data }: PageProps = $props();
 	const r = $derived(data.runde);
+
+	// öffentlich (QR-Aushang): bei jeder Änderung neu laden, damit die Tabelle aktuell bleibt
+	// svelte-ignore state_referenced_locally
+	const live = liveVerbindung(data.runde.id, () => {});
+	let zuletzt = 0;
+	$effect(() => {
+		const t = live.zustand.stand?.serverZeit ?? 0;
+		if (zuletzt && t !== zuletzt) void invalidateAll();
+		zuletzt = t;
+	});
+	onMount(() => live.start());
+	onDestroy(() => live.stopp());
 </script>
 
 <div class="page">
-	<div class="bar"><a href="/runden/{r.id}" class="btn sm">← Planung</a><a href="/runden/{r.id}/spielplan" class="btn sm">Spielplan</a></div>
+	{#if data.benutzer}<div class="bar"><a href="/runden/{r.id}" class="btn sm">← Planung</a><a href="/runden/{r.id}/spielplan" class="btn sm">Spielplan</a></div>{/if}
 	<h1>Tabellen · {r.nr}. Runde {r.ort}</h1>
-	<p class="note">Wertung 3 / 1 / 0, dann Tordifferenz, dann Tore.</p>
+	<p class="note">Wertung 3 / 1 / 0, dann Tordifferenz, dann Tore. Die Seite aktualisiert sich selbst{live.zustand.verbunden ? '' : ' (gerade keine Verbindung)'}.</p>
 	<div class="grid">
 		{#each data.gruppen as g (g.id)}
 			<div class="panel">
