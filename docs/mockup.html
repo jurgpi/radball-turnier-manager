@@ -1415,7 +1415,7 @@ function tick(){
   for(let f=1;f<=+S.meta.fields;f++){const g=current(f);if(!g)continue;
     const driver=(S.sim.auto&&S.sim.driver===TAB)||(g.auto&&g.autoBy===TAB);
     if(driver){for(let i=0;i<20;i++){const c=autoStep(g);if(!c)break;ch=true;FC=forecast();if(g.status==='beendet')break}}
-    else if(g.runSince&&remain(g)<=0){g.elapsed=grp(g.gid).half*60000;g.runSince=null;ch=true;toast(`${FL(g.field,': ')}${g.phase==='h1'?'1. Halbzeit':'Spielzeit'} abgelaufen`)}
+    else if(g.runSince&&remain(g)<=0){const H=grp(g.gid).half*60000,exp=g.runSince+(H-g.elapsed);g.runSince=null;ch=true;if(g.phase==='h1'){Object.assign(g,{phase:'hp',pauseSince:exp,half:2,elapsed:0});toast(`${FL(g.field,': ')}Halbzeit, Pause läuft`)}else{g.elapsed=H;toast(`${FL(g.field,': ')}Spielzeit abgelaufen`)}}
   }
   if(ch)save();
   if(checkSignals()&&['tafel','info','gericht','live'].includes(view())){updateClocks();safeRender();return}
