@@ -1,0 +1,79 @@
+# Betrieb auf Azure (Testumgebung)
+
+Stand: 30.11.2026. Alles liegt in **Austria East** im Visual-Studio-Abonnement (nur für Entwicklung und Tests gedacht; vor echten Turnieren auf ein Vereins-Abonnement umziehen).
+
+**Adresse:** https://ca-radball-turnier.happysmoke-867da9e5.austriaeast.azurecontainerapps.io
+
+## Aufbau
+
+```
+Internet ──HTTPS──► Container App ca-radball-turnier (Umgebung cae-radball)
+                          │  privates Netz vnet-radball (10.40.0.0/16)
+                          ▼
+                    VM vm-radball-db (10.40.2.10, keine öffentliche IP)
+                    PostgreSQL 16 in Docker, Daten auf der VM-Festplatte
+                          │  jede Nacht 02:30 (pg_dump, gzip)
+                          ▼
+                    Speicherkonto stradball3o1j1k / Container „backups“ (30 Tage)
+```
+
+Ressourcengruppe: `rg-radball-turnier-austria`
+
+| Ressource | Zweck |
+| --- | --- |
+| `ca-radball-turnier` | die App (Image `ghcr.io/jurgpi/radball-turnier-manager`), 0,25 CPU, 0,5 GB, immer 1 Instanz |
+| `cae-radball` | Container-Apps-Umgebung, im Teilnetz `snet-apps` (10.40.0.0/23) |
+| `vm-radball-db` | Ubuntu 24.04, B1ms, Teilnetz `snet-db` (10.40.2.0/24) |
+| `nsg-radball-db` | lässt nur Port 5432 aus `snet-apps` zur Datenbank; von außen nichts |
+| `stradball3o1j1k` | Backups, ohne öffentlichen Zugriff, Löschregel nach 30 Tagen |
+| `log-radball-dev` | Protokolle der App (Tageslimit 0,1 GB) |
+
+Geschätzte Kosten: ca. 25–35 € im Monat (VM ~15 €, App ~5–15 €, Rest wenige Euro).
+
+**Warum keine verwaltete Azure-Datenbank?** Das Visual-Studio-Abonnement darf PostgreSQL Flexible Server in Austria East, Frankfurt und West Europe nicht anlegen (Stufen gesperrt bzw. „location is restricted“). Mit einem normalen Abonnement kann man später auf Azure Database for PostgreSQL wechseln; die App braucht dafür nur eine neue `DATABASE_URL`.
+
+## Zugangsdaten
+
+- Die Datenbank-Verbindung steht als Secret `dburl` in der Container App (`DATABASE_URL=secretref:dburl`), das Passwort zusätzlich in `/opt/radball/db.env` auf der VM.
+- Nie ins Repository schreiben.
+- Zugriff auf die VM ohne offenen Port über **Run Command** (Azure-Portal → VM → „Befehl ausführen“ oder `az vm run-command invoke`). Notfall-SSH-Schlüssel: `%USERPROFILE%\.ssh\radball_vm` (Benutzer `radballadmin`), dafür müsste vorübergehend ein Zugang (z. B. Azure Bastion) eingerichtet werden.
+
+## App aktualisieren
+
+Jeder Push auf `main` mit Änderungen unter `app/` baut ein neues Image (`:latest` und `:<commit>`). Danach die App auf dieses Image umstellen:
+
+```powershell
+powershell -File tools\azure-aktualisieren.ps1
+```
+
+Migrationen der Datenbank laufen beim Start der App automatisch.
+
+## Backups
+
+- Jede Nacht 02:30 (Uhrzeit der VM, UTC): `/usr/local/bin/radball-backup.sh` → `backups/turnier-JJJJMMTT-hhmmss.sql.gz`.
+- Die VM meldet sich mit ihrer verwalteten Identität am Speicher an (Rolle „Storage Blob Data Contributor“), es ist kein Schlüssel gespeichert.
+- Protokoll auf der VM: `/var/log/radball-backup.log`.
+- Sofort ein Backup ziehen: `az vm run-command invoke -g rg-radball-turnier-austria -n vm-radball-db --command-id RunShellScript --scripts /usr/local/bin/radball-backup.sh`
+
+Wiederherstellung getestet am 30.11.2026: Backup heruntergeladen, in eine Testdatenbank eingespielt, 43 von 43 Spielen und 25 Mannschaften vorhanden.
+
+### Wiederherstellen (Datenbank ersetzen)
+
+Auf der VM per Run Command, `<DATEI>` durch den Blob-Namen ersetzen:
+
+```bash
+TOKEN=$(curl -s -H Metadata:true 'http://169.254.169.254/metadata/identity/oauth2/token?api-version=2018-02-01&resource=https%3A%2F%2Fstorage.azure.com%2F' | jq -r .access_token)
+curl -sf -o /tmp/restore.sql.gz -H "Authorization: Bearer $TOKEN" -H 'x-ms-version: 2021-08-06' "https://stradball3o1j1k.blob.core.windows.net/backups/<DATEI>"
+docker exec radball-postgres dropdb -U radballadmin turnier
+docker exec radball-postgres createdb -U radballadmin turnier
+gunzip -c /tmp/restore.sql.gz | docker exec -i radball-postgres psql -q -U radballadmin -d turnier
+```
+
+Danach die App neu starten (`az containerapp revision restart …` oder im Portal).
+
+Ist die ganze VM verloren: neue VM mit derselben cloud-init-Konfiguration anlegen (privat aufbewahrt), dann wie oben einspielen.
+
+## Kosten stoppen
+
+- **Pause:** VM im Portal „Beenden (Zuordnung aufheben)“ und die Container App auf 0 Instanzen stellen – dann fallen nur noch Festplatte und Speicher an (wenige Euro).
+- **Alles entfernen:** Ressourcengruppe `rg-radball-turnier-austria` löschen. Achtung: löscht auch Datenbank und Backups.
