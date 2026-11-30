@@ -156,20 +156,67 @@ s{color:var(--grau)}
 .qrbox svg{display:block;width:100%;height:auto}
 body.present header.top{display:none}
 body.present .app{max-width:none}
-.sheet{background:#fff;color:#111;border:1px solid var(--line);border-radius:6px;padding:24px;max-width:820px;font-size:13px;display:flex;flex-direction:column;gap:14px}
-.sheet h2{color:#111}
-.sheet table th,.sheet table td{border:1px solid #999;color:#111;padding:5px 7px}
-.sheet table th{color:#333}
-.sheet .kv{display:grid;grid-template-columns:110px 1fr;gap:2px 10px}
-.sheet .blank{display:inline-block;width:34px;border-bottom:1px solid #111;height:16px}
-.sign{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-top:10px}
-.sign div{border-top:1px solid #111;padding-top:4px;font-size:12px}
+/* Druckbögen: Papier bleibt in beiden Themes weiß, Farben sind bewusst fest */
+.sheets{display:flex;flex-direction:column;gap:24px;align-items:center}
+.sheet{background:#fff;color:#14213D;width:100%;max-width:794px;padding:36px 40px;border-radius:4px;box-shadow:0 1px 3px rgba(12,30,68,.18),0 8px 24px rgba(12,30,68,.08);font-size:12.5px;line-height:1.4;display:flex;flex-direction:column;gap:16px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.sheet h2{font-family:var(--display);font-weight:800;font-size:28px;color:#0C1E44;margin:2px 0}
+.sh-head{display:flex;justify-content:space-between;gap:16px;border-bottom:3px solid #1F4D9A;padding-bottom:12px}
+.sh-kick{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:#1F4D9A;font-weight:600}
+.sh-sub{color:#5A6478;font-size:12.5px}
+.sh-qr{width:78px;flex:none;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:10px;color:#5A6478}
+.sh-qr svg{width:100%;height:auto}
+.sheet table{width:100%;border-collapse:collapse;font-size:12.5px}
+.sheet th{font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:#5A6478;font-weight:600;border-bottom:1.5px solid #14213D;padding:6px;text-align:left}
+.sheet td{border-bottom:1px solid #DDE3EE;padding:7px 6px;color:#14213D}
+.sheet .c{text-align:center}
+.sheet .pill{border:1px solid currentColor}
+.sh-box{display:inline-block;width:26px;height:20px;border:1px solid #8A94A8;border-radius:3px;vertical-align:middle}
+.sh-x th,.sh-x td{border:1px solid #C5CDDB;text-align:center}
+.sh-x th:first-child,.sh-x td:first-child{text-align:left}
+.sh-x td.off{background:#E3E8F1}
+.sh-x td{height:30px}
+.sh-lines{height:70px;background:repeating-linear-gradient(transparent 0 22px,#DDE3EE 22px 23px);margin-top:4px}
+.sign3{display:grid;grid-template-columns:repeat(3,1fr);gap:24px;margin-top:18px}
+.sign3 div{border-top:1px solid #14213D;padding-top:4px;font-size:11px;color:#5A6478}
+.sh-foot{margin-top:auto;display:flex;justify-content:space-between;font-size:10px;color:#8A94A8;border-top:1px solid #DDE3EE;padding-top:6px}
+.sh-h3{font-family:var(--display);font-size:17px;font-weight:600;color:#0C1E44;margin:4px 0 -6px}
+.ag td{vertical-align:top}
+.ag .t{font-family:var(--mono);font-weight:700;white-space:nowrap}
+.ag tr.brk td{background:#F3F6FB;font-style:italic;color:#5A6478}
+.ac{display:flex;flex-direction:column;gap:1px}
+.ac b{font-size:13px}
+.ac small{color:#5A6478;font-size:11px}
+.gtagp{display:inline-block;font-size:10px;font-weight:700;border-radius:3px;padding:0 4px;margin-right:5px}
+.tc-page{padding:0;gap:0}
+.tcard{padding:28px 40px;display:flex;flex-direction:column;gap:12px;min-height:540px}
+.tcard+.tcard{border-top:1.5px dashed #8A94A8}
+.tc-note{font-size:11.5px;color:#5A6478;margin:auto 0 0}
+.qrs{align-items:stretch}
+.qrbig{width:min(100%,320px);margin:24px auto 8px}
+.qrbig svg{width:100%;height:auto}
+.qrsteps{font-size:16px;line-height:1.8;max-width:420px;margin:0 auto;padding-left:22px}
+.qrurl{text-align:center;font-family:var(--mono);font-size:13px;color:#1F4D9A}
+@media (max-width:600px){.sheet{padding:20px 16px}.tcard{padding:20px 16px}.sign3{gap:10px}.sh-qr{width:60px}}
+@page{size:A4;margin:12mm}
+@media print{
+  body{background:#fff!important;padding:0!important}
+  body::before,header.top,.druck-ctl,.toast{display:none!important}
+  .app,.page{max-width:none;padding:0!important;gap:0}
+  .sheets{display:block}
+  .sheet{box-shadow:none;border-radius:0;max-width:none;padding:0;break-after:page;page-break-after:always}
+  .sheet:last-child{break-after:auto;page-break-after:auto}
+  .tcard{min-height:128mm;padding:6mm 0;break-inside:avoid}
+  .sh-t tr{break-inside:avoid}
+}
 .toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:14px;z-index:20;max-width:90vw}
 .note{font-size:13px;color:var(--grau);border-left:3px solid var(--line);padding-left:10px;margin:0}
 .rounds{display:flex;flex-wrap:wrap;gap:8px}
 .rnd{border:1px solid var(--line);border-radius:10px;padding:8px 12px;font-size:13px;background:var(--bg)}
 .rnd.on{border:2px solid var(--en)}
 .rnd b{display:block;font-size:14px}
+.rnd-top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.rdel{border:0;background:transparent;padding:0 4px;font-size:18px;line-height:1;color:var(--grau);min-height:0}
+.rdel:hover,.rdel:focus-visible{color:var(--bad)}
 .inline-confirm{display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:var(--warn-bg);color:var(--warn);padding:8px 10px;border-radius:8px;font-size:13px}
 .brk{display:flex;flex-wrap:wrap;gap:8px;align-items:end}
 /* Signale: Feldfarben gehören zur dunklen Hallentafel und gelten in beiden Themes */
@@ -591,7 +638,7 @@ function load(){try{const s=localStorage.getItem(KEY);if(s){S=JSON.parse(s);if(S
 function saveFav(){try{localStorage.setItem(FAVKEY,JSON.stringify(fav))}catch(e){}}
 function toast(t){const el=document.getElementById('toast');el.textContent=t;el.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>el.hidden=true,2800)}
 function view(){const h=location.hash.slice(1);return VIEWS.some(v=>v[0]===h)?h:'planung'}
-function qrSvg(text,cell){try{const q=qrcode(0,'M');q.addData(text);q.make();return q.createSvgTag(cell,0)}catch(e){return `<div style="width:120px;height:120px;display:grid;place-items:center;border:2px dashed #0C1E44">QR-Code</div>`}}
+function qrSvg(text,cell){try{const q=qrcode(0,'M');q.addData(text);q.make();return q.createSvgTag(cell,0)}catch(e){return `<div style="width:100%;max-width:120px;aspect-ratio:1;display:grid;place-items:center;border:2px dashed #0C1E44;font-size:10px;color:#0C1E44">QR-Code</div>`}}
 function busyInput(){const a=document.activeElement;return a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)&&!a.closest('#simbar')}
 
 /* ---------- Rendering ---------- */
@@ -646,7 +693,10 @@ function vPlanung(){
   <div class="bar"><h1>Planung</h1><span class="pill n">wird auf dem Server konfiguriert und an den Turnier-Laptop übertragen</span><span class="sp"></span><button data-act="reset">Demo zurücksetzen</button></div>
   <div class="panel">
     <h3>Bewerb und Runden</h3>
-    <div class="rounds">${S.rounds.map(r=>`<div class="rnd ${r.on?'on':''}"><b>${r.n}</b>${r.o} · ${r.d}${r.on?' · aktiv':' · gespielt'}</div>`).join('')}<button class="sm" data-act="toast" data-t="Im echten Tool: neue Runde anlegen">+ Runde</button></div>
+    <div class="rounds">${S.rounds.map((r,i)=>`<div class="rnd ${r.on?'on':''}"><div class="rnd-top"><b>${r.n}</b>${r.on?'':`<button class="rdel" data-act="rdel" data-i="${i}" aria-label="${r.n} löschen" title="Runde löschen">×</button>`}</div>${r.o} · ${r.d} · ${r.on?'aktiv':r.done?'gespielt':'geplant'}</div>`).join('')}<button class="sm" data-act="radd">+ Runde</button></div>
+    ${ui.rdel!=null&&S.rounds[ui.rdel]?(()=>{const r=S.rounds[ui.rdel];return `<div class="inline-confirm">${r.n} in ${r.o} löschen? ${r.done?'Ihre Ergebnisse fallen aus dem Zwischenstand.':'Sie ist noch nicht gespielt.'} Das lässt sich nicht rückgängig machen. <button class="sm p" data-act="rdeldo">Ja, löschen</button><button class="sm" data-act="rdelno">Abbrechen</button></div>`})():''}
+    ${ui.radd?`<div class="bar" style="align-items:end"><label class="f">Spielort<input id="r-ort" data-draft="1" value="${esc(draftV('r-ort',''))}" placeholder="z. B. Sulz"></label><label class="f">Datum<input id="r-datum" type="date" data-draft="1" value="${esc(draftV('r-datum',''))}"></label><button class="sm p" data-act="raddsave">Runde anlegen</button><button class="sm" data-act="raddno">Abbrechen</button></div>`:''}
+    <p class="note">Runden über das × löschen. Die aktive Runde lässt sich nicht löschen, solange sie läuft.</p>
     <div class="bar">
       <label class="f">Bewerb<input id="m-bewerb" data-meta="bewerb" value="${m.bewerb}"></label>
       <label class="f">Spielort<input id="m-ort" data-meta="ort" value="${m.ort}"></label>
@@ -996,28 +1046,64 @@ function vTabellen(){
   <div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(min(100%,420px),1fr))">${S.groups.map(G=>`<div class="panel"><h3>${G.name}</h3><div class="scroll">${tableHTML(G.id,ui.cum)}</div></div>`).join('')}</div></div>`;
 }
 
+/* ---------- Druck: Vorlagen für Gericht, Tische/Fans, Sportler; A4, gedruckt werden nur die Bögen ---------- */
+const DRUCK=[['bogen','Spielbogen für das Wettkampfgericht'],['aushang','Spielplan zum Aushängen (Tische, Fans)'],['team','Mannschafts-Spielplan für die Sportler'],['erg','Ergebnisliste'],['qr','QR-Aushang Fan-App']];
+const canPrint=(()=>{try{return window.self===window.top}catch(e){return false}})();
+function sheetHead(title,sub){return `<header class="sh-head"><div><div class="sh-kick">${S.meta.bewerb} · ${S.meta.runde}</div><h2>${title}</h2><div class="sh-sub">${sub||`${S.meta.ort} · ${S.meta.datum} · Beginn ${S.meta.start} Uhr`}</div></div><div class="sh-qr">${qrSvg(FAN_URL,2)}<span>Live-Ergebnisse</span></div></header>`}
+function sheetFoot(){return `<footer class="sh-foot"><span>Radball Turniermanager</span><span>Stand ${hm(nowMin())} Uhr</span></footer>`}
+const box=()=>'<span class="sh-box"></span>';
+function bogen(G,filled){const games=S.games.filter(g=>g.gid===G.id).sort((a,b)=>a.no-b.no);
+  return `<section class="sheet">${sheetHead('Spielbogen '+G.name,`${S.meta.ort} · ${S.meta.datum} · Spielzeit 2 × ${G.half} min · Halbzeitpause ${G.pause} min`)}
+  <table class="sh-t"><thead><tr><th>Nr.</th><th>Zeit</th><th>Feld</th><th>Mannschaft</th><th>Mannschaft</th><th class="c">Halbzeit</th><th class="c">Ende</th><th class="c">Kürzel</th></tr></thead><tbody>
+  ${games.map(g=>`<tr><td>${g.no}</td><td>${hm(g.start)}</td><td>${g.field}</td><td>${tn(g.h)}</td><td>${tn(g.a)}</td><td class="c">${box()} : ${box()}</td><td class="c">${filled&&g.status==='beendet'?`<b>${resTxt(g)}</b>`:box()+' : '+box()}</td><td class="c">${box()}</td></tr>`).join('')}</tbody></table>
+  <table class="sh-t sh-x"><thead><tr><th>Mannschaft</th>${games.map(g=>`<th>${g.no}</th>`).join('')}<th>Tore</th><th>Diff.</th><th>Pkt.</th><th>Rang</th></tr></thead><tbody>
+  ${G.teams.map(t=>`<tr><td>${tn(t)}</td>${games.map(g=>`<td class="${g.h===t||g.a===t?'':'off'}"></td>`).join('')}<td></td><td></td><td></td><td></td></tr>`).join('')}</tbody></table>
+  <div class="sh-notes"><b>Vorkommnisse</b><div class="sh-lines"></div></div>
+  <div class="sign3"><div>Zeitnehmer</div><div>Schiedsrichter</div><div>Kommissär</div></div>${sheetFoot()}</section>`}
+function aushang(gids,filled){
+  const F=+S.meta.fields,gs=S.games.filter(g=>gids.includes(g.gid)&&!g.cancelled).sort((a,b)=>a.start-b.start||a.field-b.field);
+  const slots={};gs.forEach(g=>{const k=Math.round(g.start);(slots[k]||(slots[k]={}))[g.field]=g});
+  const keys=Object.keys(slots).map(Number).sort((a,b)=>a-b);const rows=[];let last=-1;
+  keys.forEach(k=>{S.breaks.forEach(b=>{const bs=toMin(b.from);if(bs>last&&bs<=k)rows.push(`<tr class="brk"><td class="t">${b.from}</td><td colspan="${F}">${b.label} · ${b.min} Minuten</td></tr>`)});last=k;
+    rows.push(`<tr><td class="t">${hm(k)}</td>${Array.from({length:F},(_,i)=>{const g=slots[k][i+1];return `<td>${g?`<div class="ac"><b>${tn(g.h,1)} – ${tn(g.a,1)}</b><small><span class="gtagp ${gcls(g.gid)}">${grp(g.gid).name}</span>Spiel ${g.no}${filled&&g.status==='beendet'?` · <b>${resTxt(g)}</b>`:''}</small></div>`:''}</td>`}).join('')}</tr>`)});
+  const names=gids.map(id=>grp(id).name).join(', ');
+  return `<section class="sheet">${sheetHead('Spielplan',`${S.meta.ort} · ${S.meta.datum} · ${gids.length===S.groups.length?'alle Gruppen':names}`)}
+  <table class="sh-t ag"><thead><tr><th>Zeit</th>${Array.from({length:F},(_,i)=>`<th>Feld ${i+1}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table>
+  <p class="tc-note">Zeiten laut Plan. Verschiebungen am Turniertag und Live-Ergebnisse: QR-Code scannen.</p>${sheetFoot()}</section>`}
+function teamCard(t){const G=S.groups.find(x=>x.teams.includes(t));const gs=S.games.filter(g=>g.h===t||g.a===t).sort((a,b)=>a.start-b.start);
+  return `<div class="tcard"><div class="sh-head"><div><div class="sh-kick">${S.meta.bewerb} · ${S.meta.runde} · ${S.meta.ort}</div><h2>${tn(t)}</h2><div class="sh-sub">${G.name} · ${S.meta.datum} · Spielzeit 2 × ${G.half} min</div></div><div class="sh-qr">${qrSvg(FAN_URL,2)}<span>Live</span></div></div>
+  <table class="sh-t"><thead><tr><th>Zeit</th><th>Feld</th><th>Gegner</th><th class="c">Ergebnis</th></tr></thead><tbody>${gs.map(g=>{const home=g.h===t,opp=home?g.a:g.h;
+    const res=g.status==='beendet'?(g.cancelled?'gestrichen':`<b>${home?g.gh:g.ga} : ${home?g.ga:g.gh}${g.wo?' w.o.':''}</b>`):box()+' : '+box();
+    return `<tr><td>${hm(g.start)}</td><td>${g.field}</td><td>${tn(opp)}</td><td class="c">${res}</td></tr>`}).join('')}</tbody></table>
+  <p class="tc-note">Bitte 10 Minuten vor Spielbeginn am Feld bereit sein. Aktuelle Zeiten und Verschiebungen: QR-Code scannen.</p></div>`}
+function ergebnis(G,cum){const games=S.games.filter(g=>g.gid===G.id).sort((a,b)=>a.no-b.no),done=games.filter(g=>g.status==='beendet').length;
+  return `<section class="sheet">${sheetHead('Ergebnisse '+G.name,`${S.meta.ort} · ${S.meta.datum} · ${done===games.length?'Endstand':`vorläufig, ${done} von ${games.length} Spielen`}`)}
+  <h3 class="sh-h3">${cum?'Zwischenstand nach '+S.meta.runde:'Tabelle '+S.meta.runde}</h3><div>${tableHTML(G.id,cum)}</div>
+  <h3 class="sh-h3">Alle Spiele</h3><table class="sh-t"><thead><tr><th>Nr.</th><th>Mannschaft</th><th>Mannschaft</th><th class="c">Ergebnis</th></tr></thead><tbody>${games.map(g=>`<tr><td>${g.no}</td><td>${tn(g.h)}</td><td>${tn(g.a)}</td><td class="c"><b>${g.status==='beendet'?resTxt(g):'–'}</b></td></tr>`).join('')}</tbody></table>
+  ${sheetFoot()}</section>`}
+function qrSheet(){return `<section class="sheet qrs">${sheetHead('Live-Ergebnisse aufs Handy')}
+  <div class="qrbig">${qrSvg(FAN_URL,8)}</div>
+  <ol class="qrsteps"><li>QR-Code mit der Handykamera scannen</li><li>Mannschaft mit dem Stern als Favorit markieren</li><li>Eigene Spiele, Verspätungen und Ergebnisse live sehen</li></ol>
+  <div class="qrurl">${FAN_URL}</div>${sheetFoot()}</section>`}
 function vDruck(){
-  const gid=ui.druckG||S.groups[0].id;
-  const sel=`<label class="f">Druckvorlage<select id="d-g" data-druck="1">${S.groups.map(o=>`<option value="${o.id}" ${o.id===gid?'selected':''}>Spielbogen ${o.name}</option>`).join('')}<option value="_plan" ${gid==='_plan'?'selected':''}>Turnierplan gesamt</option><option value="_qr" ${gid==='_qr'?'selected':''}>QR-Aushang Fan-App</option></select></label>`;
-  const head=`<div class="kv"><span>Bewerb:</span><b>${S.meta.bewerb}</b><span>Spielort:</span><span>${S.meta.ort}</span><span>Termin:</span><span>${S.meta.datum}</span><span>Beginn:</span><span>${S.meta.start} Uhr</span>`;
-  let sheet;
-  if(gid==='_qr'){sheet=`<div style="text-align:center;display:flex;flex-direction:column;gap:12px;align-items:center"><h2>Live-Ergebnisse aufs Handy</h2><div>${S.meta.bewerb} · ${S.meta.runde} · ${S.meta.ort}</div><div style="width:260px">${qrSvg(FAN_URL,6)}</div><div>Scannen, Mannschaft mit Stern markieren, eigene Spiele und Verspätungen sehen.</div><div style="font-family:var(--mono)">${FAN_URL}</div></div>`}
-  else if(gid==='_plan'){sheet=`<div class="bar" style="justify-content:space-between;align-items:flex-start">${head}</div><h2>Turnierplan</h2></div>
-    <table><thead><tr><th>Zeit</th><th>Feld</th><th>Gruppe</th><th>Spiel</th><th>Begegnung</th></tr></thead><tbody>
-    ${[...S.games].sort((a,b)=>a.start-b.start||a.field-b.field).map(g=>`<tr><td>${hm(g.start)}</td><td>${g.field}</td><td>${grp(g.gid).name}</td><td>${g.no}</td><td>${tn(g.h)} – ${tn(g.a)}</td></tr>`).join('')}
-    ${S.breaks.map(b=>`<tr><td>${b.from}</td><td colspan="4"><b>${b.label}</b> (${b.min} min)</td></tr>`).join('')}</tbody></table>`}
-  else{const G=grp(gid),games=S.games.filter(g=>g.gid===gid).sort((a,b)=>a.no-b.no);
-    sheet=`<div class="bar" style="justify-content:space-between;align-items:flex-start">${head}<span>Kategorie:</span><b>${G.name} · ${S.meta.runde}</b></div>
-      <div style="text-align:right"><h2>Spielbogen</h2><div>Spielzeit 2 × ${G.half} Minuten</div><div style="width:70px;margin-left:auto;margin-top:6px">${qrSvg(FAN_URL,2)}</div></div></div>
-    <table><thead><tr><th>Spiel</th><th>Zeit</th><th>Feld</th><th>Mannschaft</th><th>Mannschaft</th><th>Halbzeit</th><th>Ende</th></tr></thead><tbody>
-    ${games.map(g=>`<tr><td>Spiel ${g.no}</td><td>${hm(g.start)}</td><td>${g.field}</td><td>${tn(g.h)}</td><td>${tn(g.a)}</td><td><span class="blank"></span> : <span class="blank"></span></td><td><span class="blank"></span> : <span class="blank"></span></td></tr>`).join('')}</tbody></table>
-    <table><thead><tr><th>Mannschaft</th>${games.map(g=>`<th>${g.no}</th>`).join('')}<th>Pkt.</th><th>Tore</th><th>Rg.</th></tr></thead><tbody>
-    ${G.teams.map(t=>`<tr><td>${tn(t)}</td>${games.map(g=>`<td style="background:${g.h===t||g.a===t?'#fff':'#ddd'}"></td>`).join('')}<td></td><td></td><td></td></tr>`).join('')}</tbody></table>
-    <div><b>Vorkommnisse</b><div style="border:1px solid #999;height:60px;margin-top:4px"></div></div>
-    <div class="sign"><div>Zeitnehmer</div><div>Kommissär</div></div>`}
-  return `<div class="page"><div class="bar"><h1>Druck</h1><span class="sp"></span>${sel}</div>
-  <p class="note">Vorschau. Im fertigen Tool gibt es hier „Drucken / als PDF speichern“.</p>
-  <div class="scroll"><div class="sheet">${sheet}</div></div></div>`;
+  const dv=ui.dv||'bogen',dg=ui.dg||'alle',gids=dg==='alle'?S.groups.map(g=>g.id):[dg];
+  let sheets='';
+  if(dv==='bogen')sheets=gids.map(id=>bogen(grp(id),ui.dFilled)).join('');
+  else if(dv==='aushang')sheets=aushang(gids,ui.dFilled);
+  else if(dv==='team'){const ts=gids.flatMap(id=>grp(id).teams);for(let i=0;i<ts.length;i+=2)sheets+=`<section class="sheet tc-page">${teamCard(ts[i])}${ts[i+1]?teamCard(ts[i+1]):''}</section>`}
+  else if(dv==='erg')sheets=gids.map(id=>ergebnis(grp(id),ui.dCum)).join('');
+  else sheets=qrSheet();
+  const n=(sheets.match(/<section class="sheet/g)||[]).length;
+  const opt=dv==='bogen'||dv==='aushang'?`<label class="chk"><input type="checkbox" id="d-filled" data-dopt="dFilled" ${ui.dFilled?'checked':''}>Bereits gespielte Ergebnisse eintragen</label>`:dv==='erg'?`<label class="chk"><input type="checkbox" id="d-cum" data-dopt="dCum" ${ui.dCum?'checked':''}>Zwischenstand über alle Runden</label>`:'';
+  return `<div class="page"><div class="druck-ctl panel">
+    <div class="bar"><h1>Druck</h1><span class="sp"></span>${canPrint?'<button class="p" data-act="print">Drucken / als PDF speichern</button>':''}</div>
+    <div class="bar" style="align-items:end">
+      <label class="f">Vorlage<select id="d-v" data-dv="1">${DRUCK.map(([k,l])=>`<option value="${k}" ${dv===k?'selected':''}>${l}</option>`).join('')}</select></label>
+      ${dv!=='qr'?`<label class="f">Gruppe<select id="d-gr" data-dg="1"><option value="alle" ${dg==='alle'?'selected':''}>Alle Gruppen</option>${S.groups.map(G=>`<option value="${G.id}" ${dg===G.id?'selected':''}>${G.name}</option>`).join('')}</select></label>`:''}
+      ${opt}<span class="pill n">${n} ${n===1?'Seite':'Seiten'} A4</span></div>
+    <p class="note">${canPrint?'Gedruckt werden nur die Bögen, ohne Menüs. Im Druckdialog „Als PDF speichern“ wählen, um eine Datei zu erhalten.':'Im Artifact lässt der Browser kein Drucken zu. Drucken geht über die Seite auf GitHub Pages: jurgpi.github.io/radball-turnier-manager, Reiter Druck.'}</p>
+  </div>
+  <div class="sheets">${sheets}</div></div>`;
 }
 
 /* ---------- Aktionen ---------- */
@@ -1060,6 +1146,19 @@ const act={
   soundtoggle(){ui.soundHere=!ui.soundHere;try{localStorage.setItem('radball-sound',ui.soundHere?'1':'0')}catch(e){}if(ui.soundHere){ensureAudio();setTimeout(()=>{play('start',1);render()},120)}render();toast(ui.soundHere?'Ton an diesem Gerät aktiviert':'Ton an diesem Gerät aus')},
   sigtest(d){ensureAudio();signal('horn',+d.f,'Test');render()},
   horn(){ensureAudio();const g=cur();signal('horn',g?g.field:ui.gField,'Hupe von Hand');render()},
+  print(){try{window.print()}catch(e){toast("Drucken ist hier nicht möglich")}},
+  rdel(d){ui.rdel=+d.i;ui.radd=false;render()},
+  rdelno(){ui.rdel=null;render()},
+  rdeldo(){const i=ui.rdel,r=S.rounds[i];if(!r||r.on)return;
+    const k=S.rounds.filter(x=>x.done).length;S.rounds.splice(i,1);
+    if(r.done&&k>0)Object.values(S.teams).forEach(t=>['pts','gf','ga'].forEach(p=>t.prev[p]=Math.round(t.prev[p]*(k-1)/k)));
+    S.rounds.forEach((x,j)=>x.n=(j+1)+'. Runde');const a=S.rounds.find(x=>x.on);if(a)S.meta.runde=a.n;
+    ui.rdel=null;save();render();toast(r.o+' gelöscht, Runden neu nummeriert')},
+  radd(){ui.radd=true;ui.rdel=null;render()},
+  raddno(){ui.radd=false;render()},
+  raddsave(){const o=String(ui.draft['r-ort']||'').trim(),d=String(ui.draft['r-datum']||'').trim();if(!o||!d)return toast('Bitte Spielort und Datum angeben');
+    const [y,m,t]=d.split('-');S.rounds.push({n:(S.rounds.length+1)+'. Runde',o,d:t&&m&&y?t+'.'+m+'.'+y:d});
+    ['r-ort','r-datum'].forEach(k=>delete ui.draft[k]);ui.radd=false;save();render();toast('Runde angelegt')},
   nextg(d){ui.nextG=d.g;render()},
   pull(d){const x=S.games.find(y=>y.id===d.id),cg=current(ui.gField);if(!x)return;if(cg&&cg.phase!=='geplant')return toast('Erst das laufende Spiel beenden');
     x.field=ui.gField;x.start=cg?cg.start-0.01:Math.ceil(nowMin());x.moved=true;logW(`${grp(x.gid).name} Spiel ${x.no} ${tn(x.h,1)} – ${tn(x.a,1)} auf Feld ${ui.gField} vorgezogen`);save();render();toast('Spiel vorgezogen')},
@@ -1123,7 +1222,7 @@ document.addEventListener('change',e=>{
   else if(t.dataset.sigip){S.meta.sig.ips[+t.dataset.sigip]=t.value;save()}
   else if(t.dataset.info){const n=infoSlides().length;ui.infoIdx=infoIdx(n);ui.infoStart=Date.now();ui.infoSec=+t.value;t.blur();render()}
 });
-document.addEventListener('change',e=>{const t=e.target;if(t.dataset.draft)ui.draft[t.id]=t.value;if(t.dataset.wo){S.meta.woGoals=+t.value;save();render()}});
+document.addEventListener('change',e=>{const t=e.target;if(t.dataset.dv){ui.dv=t.value;render();return}if(t.dataset.dg){ui.dg=t.value;render();return}if(t.dataset.dopt){ui[t.dataset.dopt]=t.checked;render();return}if(t.dataset.draft)ui.draft[t.id]=t.value;if(t.dataset.wo){S.meta.woGoals=+t.value;save();render()}});
 document.addEventListener('input',e=>{const t=e.target;if(t.dataset.draft){ui.draft[t.id]=t.value;return}if(t.dataset.gfield){const g=cur();if(g){g[t.dataset.gfield]=t.value;save()}}});
 function moveTeam(tid,to){
   const from=S.groups.find(g=>g.teams.includes(tid));if(!from||from.id===to)return;
