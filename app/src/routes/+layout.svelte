@@ -3,9 +3,11 @@
 	import type { LayoutProps } from './$types';
 
 	import { darf, ROLLEN, istRolle } from '#lib/rollen.ts';
+	import { VERSION, versionKurz } from '#lib/version.ts';
 
 	let { children, data }: LayoutProps = $props();
 	const b = $derived(data.benutzer);
+	const buildZeit = new Date(VERSION.build).toLocaleString('de-AT', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Europe/Vienna' });
 </script>
 
 <svelte:head>
@@ -23,6 +25,7 @@
 	<header class="kopf">
 		<a href="/" class="marke">Radball Turniermanager</a>
 		<span class="pill d">Entwicklungsstand</span>
+		{#if b}<a class="pill n versionlink" href="/version" title="Version und Änderungen">v{VERSION.nummer}</a>{/if}
 		<span class="sp"></span>
 		{#if b}
 			{#if darf(b.rolle, 'verwaltung')}
@@ -37,6 +40,8 @@
 	</header>
 	{@render children()}
 </div>
+<!-- Version ganz klein rechts unten auf allen Bildschirmen (nicht im Druck) -->
+<span class="version-ecke" title="Radball Turniermanager {versionKurz()} · gebaut {buildZeit}">{versionKurz()}</span>
 
 <style>
 	.kopf {
@@ -50,6 +55,19 @@
 	.sp { flex: 1; }
 	.wer { display: flex; flex-direction: column; line-height: 1.15; font-weight: 600; font-size: 14px; }
 	.wer small { color: var(--grau); font-weight: 400; font-size: 12px; }
+	.versionlink { text-decoration: none; }
+	.version-ecke {
+		position: fixed;
+		right: 4px;
+		bottom: 1px;
+		z-index: 50;
+		font: 500 10px/1 var(--mono);
+		color: #8a94a8;
+		opacity: 0.6;
+		pointer-events: none;
+		user-select: none;
+	}
+	@media print { .version-ecke { display: none; } }
 	.marke {
 		font-family: var(--display);
 		font-weight: 800;

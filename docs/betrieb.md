@@ -80,7 +80,14 @@ Jeder Push auf `main` mit Änderungen unter `app/` baut ein neues Image (`:lates
 powershell -File tools\azure-aktualisieren.ps1
 ```
 
-Migrationen der Datenbank laufen beim Start der App automatisch.
+Migrationen der Datenbank laufen beim Start der App automatisch. Das Skript wartet, bis die neue Version antwortet, und meldet sie.
+
+### Versionen
+
+- Schema **Hauptversion.Neue Funktion.Korrektur** (z. B. 0.8.0). 0.x ist der Entwicklungsstand vor dem ersten echten Turnier.
+- Vor jedem Ausrollen: `version` in `app/package.json` (und `package-lock.json`) erhöhen und oben in `app/src/lib/aenderungen.ts` einen Eintrag ergänzen. Ein Test prüft, dass beides zusammenpasst.
+- Beim Bauen werden Versionsnummer, Commit (von GitHub Actions übergeben) und Build-Zeit eingetragen.
+- Sichtbar: klein rechts unten auf allen Bildschirmen, in der Verwaltung oben neben dem Namen (Seite **Version** mit allen Änderungen) und unter `/api/version`.
 
 ## Backups
 

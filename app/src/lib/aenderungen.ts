@@ -1,0 +1,71 @@
+// Änderungsliste je Version (neueste zuerst). Bei jedem Ausrollen: Version in package.json erhöhen
+// und hier oben einen Eintrag ergänzen – ein Test prüft, dass beides zusammenpasst.
+// Schema: Hauptversion.Neue Funktion.Korrektur (0.x = Entwicklungsstand vor dem ersten echten Turnier).
+
+export type Aenderung = { version: string; datum: string; titel: string; punkte: string[] };
+
+export const AENDERUNGEN: Aenderung[] = [
+	{
+		version: '0.8.0',
+		datum: '2026-11-30',
+		titel: 'Versionierung',
+		punkte: [
+			'Versionsnummer, Commit und Build-Zeit klein rechts unten auf allen Bildschirmen',
+			'Seite „Version“ in der Verwaltung mit allen Änderungen',
+			'/api/version zeigt, welche Version läuft'
+		]
+	},
+	{
+		version: '0.7.0',
+		datum: '2026-11-30',
+		titel: 'Infoscreen und Fan-App',
+		punkte: [
+			'Infoscreen: Live, Gruppen, nächste Spiele, automatisch durchschalten, Präsentationsmodus',
+			'Fan-App: Favoriten, Live, Zeitplan, Turnier; installierbar, letzter Stand ohne Netz',
+			'QR-Codes auf Druckbögen, Infoscreen und Anzeigetafel führen zur Fan-App',
+			'Eigenes App-Symbol'
+		]
+	},
+	{
+		version: '0.6.0',
+		datum: '2026-11-30',
+		titel: 'Druck',
+		punkte: ['Spielbogen, Aushang, Mannschaftsplan, Ergebnisliste, QR-Aushang (A4, auch als PDF)', 'Tabellen-Seite aktualisiert sich selbst']
+	},
+	{
+		version: '0.5.1',
+		datum: '2026-11-30',
+		titel: 'Korrektur Wettkampfgericht',
+		punkte: ['Sonderfall (streichen, nicht angetreten) steht beim aktuellen Spiel, Rückfrage mit Ja/Nein']
+	},
+	{
+		version: '0.5.0',
+		datum: '2026-11-30',
+		titel: 'Korrekturen',
+		punkte: ['Spiel streichen, Nichtantreten, Disqualifikation – jeweils aufhebbar und protokolliert']
+	},
+	{
+		version: '0.4.0',
+		datum: '2026-11-30',
+		titel: 'Zeitplan',
+		punkte: ['Prognose aus Anpfiff, Abpfiff und laufender Uhr', 'Spiele verschieben, Plan an Verspätung anpassen']
+	},
+	{
+		version: '0.3.0',
+		datum: '2026-11-30',
+		titel: 'Anmeldung',
+		punkte: ['Google-Anmeldung, Rollen, Benutzerverwaltung, Änderungsprotokoll']
+	},
+	{
+		version: '0.2.0',
+		datum: '2026-11-30',
+		titel: 'Wettkampfgericht live',
+		punkte: ['Spieluhr auf dem Server, Tore, Strafen, Hupe', 'Anzeigetafel für Beamer/TV']
+	},
+	{
+		version: '0.1.0',
+		datum: '2026-11-30',
+		titel: 'Grundgerüst',
+		punkte: ['Bewerbe, Runden, Gruppen, Spielplan, Zeitplan, Tabellen', 'Betrieb auf Azure mit PostgreSQL']
+	}
+];

@@ -10,7 +10,7 @@ function benoetigt(e: RequestEvent): Recht | null {
 	const schreibt = e.request.method !== 'GET' && e.request.method !== 'HEAD';
 	if (route === null) return null; // unbekannte Pfade → 404 durch SvelteKit
 	if (route.startsWith('/login') || route.startsWith('/auth') || route === '/logout') return null;
-	const oeffentlich = ['/runden/[id]/tafel', '/runden/[id]/tabellen', '/runden/[id]/info', '/runden/[id]/fan', '/runden/[id]/fan/manifest.webmanifest', '/runden/[id]/qr.svg', '/api/runden/[id]/live'];
+	const oeffentlich = ['/runden/[id]/tafel', '/runden/[id]/tabellen', '/runden/[id]/info', '/runden/[id]/fan', '/runden/[id]/fan/manifest.webmanifest', '/runden/[id]/qr.svg', '/api/runden/[id]/live', '/api/version'];
 	if (oeffentlich.includes(route)) return null;
 	if (route === '/runden/[id]/gericht' || route === '/api/spiele/[id]') return 'gericht';
 	if (route === '/runden/[id]/spielplan') return schreibt ? 'ergebnisse' : 'ansehen';

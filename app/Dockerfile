@@ -4,6 +4,9 @@
 
 FROM node:24-alpine AS build
 WORKDIR /app
+# Commit für die Versionsanzeige (von GitHub Actions übergeben; im Container gibt es kein Git)
+ARG GIT_COMMIT=""
+ENV GIT_COMMIT=$GIT_COMMIT
 COPY package.json package-lock.json ./
 RUN npm ci
 COPY . .
