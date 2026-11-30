@@ -1237,7 +1237,7 @@ const act={
   cum(d){ui.cum=d.c==='1';render()},
   autoon(){const g=cur();g.auto=true;g.autoBy=TAB;save();render();toast('Spiel wird simuliert')},
   autooff(){const g=cur();g.auto=false;save();render()},
-  start(){const g=cur();if(g.phase==='geplant'){g.phase='h1';g.actualStart=nowMin()}if(g.phase==='hp'){g.phase='h2';g.pauseSince=null}if(remain(g)<=0)return toast('Halbzeit ist abgelaufen');g.status='laeuft';g.runSince=nowMs();g.resumeAt=null;save();render()},
+  start(){const g=cur();if(g.phase==='geplant'){g.phase='h1';g.actualStart=nowMin()}if(g.phase==='hp'){g.phase='h2';g.pauseSince=null}if(remain(g)<=0){if(g.phase==='h1'){Object.assign(g,{runSince:null,elapsed:0,half:2,phase:'hp',pauseSince:nowMs()});save();render();return}return toast('Spielzeit ist abgelaufen. Spiel beenden drücken.')}g.status='laeuft';g.runSince=nowMs();g.resumeAt=null;save();render()},
   stop(){const g=cur();g.elapsed=elapsed(g);g.runSince=null;save();render()},
   adj(d){const g=cur();const h=grp(g.gid).half*60000;const e=elapsed(g);g.elapsed=Math.min(h,Math.max(0,e- +d.d));if(g.runSince)g.runSince=nowMs();save();render()},
   half(){const g=cur();Object.assign(g,{runSince:null,elapsed:0,half:2,phase:'hp',pauseSince:nowMs()});save();render()},
@@ -1415,7 +1415,7 @@ function tick(){
   for(let f=1;f<=+S.meta.fields;f++){const g=current(f);if(!g)continue;
     const driver=(S.sim.auto&&S.sim.driver===TAB)||(g.auto&&g.autoBy===TAB);
     if(driver){for(let i=0;i<20;i++){const c=autoStep(g);if(!c)break;ch=true;FC=forecast();if(g.status==='beendet')break}}
-    else if(g.runSince&&remain(g)<=0){const H=grp(g.gid).half*60000,exp=g.runSince+(H-g.elapsed);g.runSince=null;ch=true;if(g.phase==='h1'){Object.assign(g,{phase:'hp',pauseSince:exp,half:2,elapsed:0});toast(`${FL(g.field,': ')}Halbzeit, Pause läuft`)}else{g.elapsed=H;toast(`${FL(g.field,': ')}Spielzeit abgelaufen`)}}
+    else if((g.phase==='h1'||g.phase==='h2')&&remain(g)<=0&&(g.runSince||g.phase==='h1')){const H=grp(g.gid).half*60000,exp=g.runSince?g.runSince+(H-g.elapsed):nowMs();g.runSince=null;ch=true;if(g.phase==='h1'){Object.assign(g,{phase:'hp',pauseSince:exp,half:2,elapsed:0});toast(`${FL(g.field,': ')}Halbzeit, Pause läuft`)}else{g.elapsed=H;toast(`${FL(g.field,': ')}Spielzeit abgelaufen`)}}
   }
   if(ch)save();
   if(checkSignals()&&['tafel','info','gericht','live'].includes(view())){updateClocks();safeRender();return}
