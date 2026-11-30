@@ -148,6 +148,32 @@
 						</div>
 					{/each}
 				</div>
+				{#if darfKorrigieren}
+					<!-- Sonderfall gehört zum aktuellen Spiel: deshalb hier im Spielkasten, mit Namen, abgesetzt von den Tor-Knöpfen -->
+					<div class="sonderbox">
+						<div class="sonderkopf">Sonderfall für dieses Spiel · {spiel.heimKurz} – {spiel.gastKurz}</div>
+						{#if sonderfall}
+							<div class="bestaetigen">
+								{#if sonderfall === 'streichen'}
+									{spiel.heim} – {spiel.gast} {spiel.status === 'laeuft' ? 'abbrechen und streichen' : 'streichen'}? Das Spiel zählt dann nicht für die Tabelle.
+								{:else}
+									{sonderfall === 'heim' ? spiel.heim : spiel.gast} nicht angetreten? {sonderfall === 'heim' ? spiel.gast : spiel.heim} gewinnt laut Wertung der Runde.
+								{/if}
+								<button class="p" onclick={() => { const s = sonderfall; sonderfall = null; los(s === 'streichen' ? { art: 'streichen' } : { art: 'nichtAngetreten', seite: s }); }}>Ja</button>
+								<button onclick={() => (sonderfall = null)}>Nein</button>
+							</div>
+						{:else}
+							<div class="sonder">
+								{#if spiel.phase === 'geplant'}
+									<button onclick={() => (sonderfall = 'heim')}>{spiel.heimKurz} nicht angetreten</button>
+									<button onclick={() => (sonderfall = 'gast')}>{spiel.gastKurz} nicht angetreten</button>
+								{/if}
+								<button class="weg" onclick={() => (sonderfall = 'streichen')}>{spiel.phase === 'geplant' ? 'Spiel streichen' : 'Spiel abbrechen und streichen'}</button>
+							</div>
+							<div class="hinweis">Aufheben und Disqualifikation: im <a href="/runden/{data.rundeId}/spielplan">Spielplan</a></div>
+						{/if}
+					</div>
+				{/if}
 			</div>
 
 			<div class="panel">
@@ -168,37 +194,18 @@
 						{/each}
 					</div>
 				{:else}<p class="sub">Keine weiteren Spiele.</p>{/if}
-				{#if darfKorrigieren}
-					<h3>Sonderfall</h3>
-					{#if sonderfall}
-						<div class="bestaetigen">
-							{#if sonderfall === 'streichen'}
-								{spiel.status === 'laeuft' ? 'Spiel abbrechen und streichen?' : 'Spiel streichen?'} Es zählt dann nicht für die Tabelle.
-							{:else}
-								{sonderfall === 'heim' ? spiel.heim : spiel.gast} nicht angetreten? Der Gegner gewinnt laut Wertung der Runde.
-							{/if}
-							<button class="p" onclick={() => { const s = sonderfall; sonderfall = null; los(s === 'streichen' ? { art: 'streichen' } : { art: 'nichtAngetreten', seite: s }); }}>Ja</button>
-							<button onclick={() => (sonderfall = null)}>Abbrechen</button>
-						</div>
-					{:else}
-						<div class="sonder">
-							{#if spiel.phase === 'geplant'}
-								<button class="sm" onclick={() => (sonderfall = 'heim')}>{spiel.heimKurz} nicht angetreten</button>
-								<button class="sm" onclick={() => (sonderfall = 'gast')}>{spiel.gastKurz} nicht angetreten</button>
-							{/if}
-							<button class="sm danger" onclick={() => (sonderfall = 'streichen')}>{spiel.phase === 'geplant' ? 'Spiel streichen' : 'Abbrechen und streichen'}</button>
-						</div>
-						<p class="sub">Aufheben und Disqualifikation: im <a href="/runden/{data.rundeId}/spielplan">Spielplan</a>.</p>
-					{/if}
-				{/if}
 			</div>
 		</div>
 	{/if}
 </div>
 
 <style>
-	.sonder { display: flex; flex-wrap: wrap; gap: 6px; }
-	.sonder button { min-height: 40px; }
+	.sonderbox { width: 100%; border-top: 1px solid #2a3f6e; margin-top: 6px; padding-top: 12px; display: flex; flex-direction: column; gap: 8px; align-items: center; }
+	.sonderkopf { font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: #9dbef7; }
+	.sonder { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+	.sonder button { min-height: 44px; }
+	.timerbox .sonder button.weg { background: transparent; color: #ff8a7d; border-color: #ff8a7d; }
+	.sonderbox .hinweis a { color: #9dbef7; }
 	.naechste { display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; gap: 6px 12px; align-items: center; font-size: 14px; }
 	.naechste > span { padding-block: 3px; }
 	.kopfz { font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--grau); }
