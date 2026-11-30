@@ -290,8 +290,8 @@ label.chk{display:flex;align-items:center;gap:6px;font-size:13.5px;font-weight:5
 .avatar{width:28px;height:28px;border-radius:50%;background:var(--en);color:var(--on-en);display:inline-grid;place-items:center;font-size:12px;font-weight:700;flex:none;vertical-align:middle}
 .uname{font-weight:600}
 nav.tabs a.lock{opacity:.45}
-.ovl{position:fixed;inset:0;z-index:30;background:rgba(12,30,68,.5);display:grid;place-items:center;padding:16px}
-.ovl-box{background:var(--bg);color:var(--fg);border-radius:14px;max-width:440px;width:100%;padding:24px;display:flex;flex-direction:column;gap:10px;box-shadow:0 10px 40px rgba(0,0,0,.3)}
+.ovl{padding-top:16px;display:flex;justify-content:center}
+.ovl-box{background:var(--bg);color:var(--fg);border:2px solid var(--en);border-radius:14px;max-width:440px;width:100%;padding:24px;display:flex;flex-direction:column;gap:10px;box-shadow:0 6px 24px rgba(12,30,68,.18)}
 .ovl-box .sh-kick{color:var(--en)}
 .acct{display:flex;align-items:center;gap:12px;text-align:left;width:100%;padding:10px 12px}
 .acct>span:nth-child(2){flex:1;min-width:0;display:flex;flex-direction:column}
@@ -694,10 +694,10 @@ function render(){
   document.getElementById('hdrInfo').textContent=`${S.meta.bewerb} · ${S.meta.runde} · ${S.meta.ort} · ${S.meta.datum}`;
   document.getElementById('simbar').innerHTML=simBar();
   document.getElementById('userbox').innerHTML=userBox();
-  document.getElementById('overlay').innerHTML=ui.loginOpen?loginOverlay():'';
+  document.getElementById('overlay').innerHTML='';
   document.body.classList.toggle('one-field',!M());
   document.body.classList.toggle('present',(v==='tafel'||v==='info')&&ui.present);
-  document.getElementById('main').innerHTML=!can(v)?vLocked(v):({planung:vPlanung,spielplan:vSpielplan,zeitplan:vZeitplan,live:vLive,gericht:vGericht,tafel:vTafel,info:vInfo,fan:vFan,tabellen:vTabellen,druck:vDruck,protokoll:vProtokoll,benutzer:vBenutzer})[v]();
+  document.getElementById('main').innerHTML=(ui.loginOpen?loginOverlay():'')+(!can(v)?vLocked(v):({planung:vPlanung,spielplan:vSpielplan,zeitplan:vZeitplan,live:vLive,gericht:vGericht,tafel:vTafel,info:vInfo,fan:vFan,tabellen:vTabellen,druck:vDruck,protokoll:vProtokoll,benutzer:vBenutzer})[v]());
   const g2=document.getElementById('gsc');if(g2){if(keep.gx!=null)g2.scrollLeft=keep.gx;else{const nl=g2.querySelector('.g-now');if(nl)g2.scrollLeft=Math.max(0,nl.offsetLeft-160)}}
   const f2=document.getElementById('fansc');if(f2&&keep.fy!=null)f2.scrollTop=keep.fy;
   updateClocks();
@@ -1175,7 +1175,7 @@ function audit(text){const u=me();(S.audit||(S.audit=[])).unshift({t:hms(nowMs()
 function userBox(){const u=me();
   return u?`<span class="avatar" aria-hidden="true">${initials(u.name)}</span><span class="uname">${esc(u.name)}</span><span class="pill n">${ROLES[u.role].n}</span><button class="sm" data-act="logout">Abmelden</button>`
     :`<button class="sm p" data-act="login">Mit Google anmelden</button>`}
-function loginOverlay(){return `<div class="ovl" role="dialog" aria-modal="true" aria-label="Konto auswählen"><div class="ovl-box">
+function loginOverlay(){return `<div class="ovl" role="region" aria-label="Konto auswählen"><div class="ovl-box">
   <div class="sh-kick">Anmeldung mit Google</div><h2>Konto auswählen</h2><p class="sub">weiter zu Radball Turniermanager</p>
   ${S.users.filter(u=>u.active).map(u=>`<button class="acct" data-act="loginas" data-id="${u.id}"><span class="avatar" aria-hidden="true">${initials(u.name)}</span><span><b>${esc(u.name)}</b><small>${esc(u.email)}</small></span><span class="pill g">${ROLES[u.role].n}</span></button>`).join('')}
   <p class="note">Im Mockup simuliert. Im echten Tool meldet man sich mit dem eigenen Google-Konto an. Zugang haben nur Konten, die ein Admin eingeladen hat.</p>
@@ -1272,7 +1272,7 @@ const act={
   raddsave(){const o=String(ui.draft['r-ort']||'').trim(),d=String(ui.draft['r-datum']||'').trim();if(!o||!d)return toast('Bitte Spielort und Datum angeben');
     const [y,m,t]=d.split('-');S.rounds.push({n:(S.rounds.length+1)+'. Runde',o,d:t&&m&&y?t+'.'+m+'.'+y:d});
     ['r-ort','r-datum'].forEach(k=>delete ui.draft[k]);ui.radd=false;save();render();toast('Runde angelegt')},
-  login(){ui.loginOpen=true;render()},
+  login(){ui.loginOpen=true;render();try{window.scrollTo(0,0);const b=document.querySelector('.acct');if(b)b.focus()}catch(e){}},
   loginclose(){ui.loginOpen=false;render()},
   loginas(d){const u=S.users.find(x=>x.id===d.id);if(!u)return;ui.userId=u.id;try{localStorage.setItem('radball-user',u.id)}catch(e){}u.last=new Date().toLocaleString('de-AT');u.invited=false;ui.loginOpen=false;audit('Angemeldet über Google');save();render();toast('Angemeldet als '+u.name)},
   logout(){audit('Abgemeldet');ui.userId='';try{localStorage.setItem('radball-user','')}catch(e){}save();render();toast('Abgemeldet')},
