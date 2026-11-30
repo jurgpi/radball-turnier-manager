@@ -22,8 +22,8 @@ export const load: PageServerLoad = async ({ params, url }) => {
 	const g = url.searchParams.get('g') ?? 'alle';
 	const gefuellt = url.searchParams.get('f') === '1';
 
-	// Live-Ergebnisse: bis die Fan-App da ist, die öffentliche Tabellen-Seite der Runde
-	const liveUrl = `${url.origin}/runden/${r.id}/tabellen`;
+	// Live-Ergebnisse: Fan-App der Runde
+	const liveUrl = `${url.origin}/runden/${r.id}/fan`;
 	const qr = (groesse: 'klein' | 'gross') => QRCode.toString(liveUrl, { type: 'svg', margin: groesse === 'gross' ? 1 : 0, errorCorrectionLevel: 'M' });
 
 	const gruppen = r.gruppen.map((gr, i) => {

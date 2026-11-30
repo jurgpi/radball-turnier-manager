@@ -108,7 +108,7 @@
 			<noscript><button>Anzeigen</button></noscript>
 			<span class="pill n">{seiten} {seiten === 1 ? 'Seite' : 'Seiten'} A4</span>
 		</form>
-		<p class="note">Gedruckt werden nur die Bögen, ohne Menüs. Im Druckdialog „Als PDF speichern“ wählen, um eine Datei zu erhalten. Der QR-Code führt zu den Live-Tabellen dieser Runde.</p>
+		<p class="note">Gedruckt werden nur die Bögen, ohne Menüs. Im Druckdialog „Als PDF speichern“ wählen, um eine Datei zu erhalten. Der QR-Code öffnet die Fan-App dieser Runde.</p>
 	</div>
 
 	<div class="sheets">
@@ -238,7 +238,7 @@
 			<section class="sheet qrs">
 				{@render kopf('Live-Ergebnisse aufs Handy', grundzeile)}
 				<div class="qrbig">{@html data.qrGross}</div>
-				<ol class="qrsteps"><li>QR-Code mit der Handykamera scannen</li><li>Tabellen und Ergebnisse dieser Runde laufend sehen</li><li>Seite offen lassen – sie bleibt aktuell</li></ol>
+				<ol class="qrsteps"><li>QR-Code mit der Handykamera scannen</li><li>Eigene Mannschaft mit dem Stern als Favorit markieren</li><li>Eigene Spiele, Verspätungen und Ergebnisse live sehen</li></ol>
 				<div class="qrurl">{data.liveUrl}</div>
 				{@render fuss()}
 			</section>

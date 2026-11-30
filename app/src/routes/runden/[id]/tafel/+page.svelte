@@ -81,6 +81,7 @@
 		</div>
 	{/if}
 
+	<div class="qr"><img src="/runden/{data.rundeId}/qr.svg" alt="QR-Code zur Fan-App" /><span>Live aufs Handy</span></div>
 	<div class="steuer">
 		{#if mehrFelder}{#each stand?.felder ?? [] as x (x.feld)}<button class:an={feld === x.feld} onclick={() => (feld = x.feld)}>Feld {x.feld}</button>{/each}{/if}
 		<button class:an={tonAn} onclick={() => { tonAn = !tonAn; if (tonAn) tonAktivieren(); }}>{tonAn ? 'Ton an' : 'Ton aus'}</button>
@@ -111,6 +112,8 @@
 	.fc1 { background: #f2b33d; } .fc2 { background: #4fc3f7; } .fc3 { background: #f48fb1; }
 	@keyframes blink { 50% { opacity: 0.25; } }
 	@media (prefers-reduced-motion: reduce) { .blink { animation: none; } }
+	.qr { position: fixed; left: 12px; bottom: 12px; width: clamp(64px, 7vw, 110px); display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 11px; color: #9dbef7; }
+	.qr img { width: 100%; background: #fff; border-radius: 4px; padding: 3px; }
 	.steuer { position: fixed; right: 12px; bottom: 12px; display: flex; gap: 6px; align-items: center; opacity: 0.35; }
 	.steuer:hover, .steuer:focus-within { opacity: 1; }
 	.steuer button { background: #132a5c; color: #fff; border-color: #2a3f6e; }

@@ -1,5 +1,4 @@
 <script lang="ts">
-	import favicon from '#lib/assets/favicon.svg';
 	import '../app.css';
 	import type { LayoutProps } from './$types';
 
@@ -10,7 +9,8 @@
 </script>
 
 <svelte:head>
-	<link rel="icon" href={favicon} />
+	<link rel="icon" href="/icon.svg" type="image/svg+xml" />
+	<link rel="apple-touch-icon" href="/icon-192.png" />
 	<link rel="preconnect" href="https://fonts.googleapis.com" />
 	<link
 		rel="stylesheet"

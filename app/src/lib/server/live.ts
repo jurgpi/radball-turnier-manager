@@ -41,6 +41,10 @@ export async function liveStand(rundeId: number) {
 			start: s.start,
 			/** voraussichtlicher Beginn (Minuten), aus Anpfiff/Abpfiff und laufender Uhr */
 			prognose: Math.round(p.get(s.id)?.start ?? s.start),
+			prognoseEnde: Math.round(p.get(s.id)?.ende ?? s.start + 2 * g.halbzeit + g.halbzeitpause),
+			heimId: s.heimId,
+			gastId: s.gastId,
+			nichtAngetreten: s.nichtAngetreten,
 			heim: s.heim.name,
 			gast: s.gast.name,
 			heimKurz: s.heim.kurz || s.heim.name,
@@ -74,13 +78,47 @@ export async function liveStand(rundeId: number) {
 				g.spiele.map((s) => ({ heim: s.heimId, gast: s.gastId, toreHeim: s.toreHeim, toreGast: s.toreGast, beendet: s.status === 'beendet', gestrichen: s.gestrichen })),
 				new Map(g.mannschaften.filter((m) => m.dq).map((m) => [m.mannschaftId, m.dq as Disqualifikation]))
 			);
-			return [g.id, z.map((x) => ({ name: namen.get(x.mannschaft) ?? '?', spiele: x.spiele, tore: x.tore, gegentore: x.gegentore, punkte: x.punkte, dq: !!x.disqualifiziert }))];
+			return [
+				g.id,
+				z.map((x) => ({
+					mannschaftId: x.mannschaft,
+					name: namen.get(x.mannschaft) ?? '?',
+					spiele: x.spiele,
+					siege: x.siege,
+					unentschieden: x.unentschieden,
+					niederlagen: x.niederlagen,
+					tore: x.tore,
+					gegentore: x.gegentore,
+					punkte: x.punkte,
+					dq: !!x.disqualifiziert
+				}))
+			];
 		})
 	);
+	// für Infoscreen und Fan-App: der ganze Tag, die Gruppen und die anderen Runden des Bewerbs
+	const zaehlend = alle.filter((s) => !s.gestrichen && !s.nichtAngetreten);
+	const runden = await db
+		.select({ id: t.runde.id, nr: t.runde.nr, ort: t.runde.ort, datum: t.runde.datum })
+		.from(t.runde)
+		.where(eq(t.runde.bewerbId, r.bewerbId))
+		.orderBy(asc(t.runde.nr));
 	return {
 		serverZeit: Date.now(),
-		runde: { id: r.id, nr: r.nr, ort: r.ort, felder: r.felder, bewerb: r.bewerb.name },
+		runde: { id: r.id, nr: r.nr, ort: r.ort, felder: r.felder, bewerb: r.bewerb.name, datum: r.datum, beginn: r.beginn },
 		felder,
+		spiele: alle,
+		gruppen: r.gruppen.map((g) => ({
+			id: g.id,
+			name: g.name,
+			halbzeit: g.halbzeit,
+			mannschaften: g.mannschaften.map((m) => ({ id: m.mannschaftId, name: m.mannschaft.name, kurz: m.mannschaft.kurz || m.mannschaft.name }))
+		})),
+		pausen: r.pausen.map((x) => ({ beginn: x.beginn, dauer: x.dauer, name: x.bezeichnung })),
+		ende: {
+			plan: zaehlend.length ? Math.max(...zaehlend.map((s) => s.start + 2 * s.halbzeitMin + s.pauseMin)) : null,
+			prognose: zaehlend.length ? Math.max(...zaehlend.map((s) => s.prognoseEnde)) : null
+		},
+		runden,
 		ereignisse: ereignisse.map((e) => ({ id: e.id, spielId: e.spielId, art: e.art, seite: e.seite, detail: e.detail, halbzeit: e.halbzeit, spielzeitMs: e.spielzeitMs })),
 		tabellen
 	};

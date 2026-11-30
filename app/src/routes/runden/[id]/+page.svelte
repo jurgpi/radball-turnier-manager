@@ -22,6 +22,8 @@
 		<a class="btn" href="/runden/{r.id}/druck">Druck</a>
 		<a class="btn" href="/runden/{r.id}/gericht">Wettkampfgericht</a>
 		<a class="btn" href="/runden/{r.id}/tafel" target="_blank" rel="noopener">Anzeigetafel ↗</a>
+		<a class="btn" href="/runden/{r.id}/info" target="_blank" rel="noopener">Infoscreen ↗</a>
+		<a class="btn" href="/runden/{r.id}/fan" target="_blank" rel="noopener">Fan-App ↗</a>
 	</div>
 	{#if form?.fehler}<p class="err" role="alert">{form.fehler}</p>{/if}
 	{#if form?.ok}<p class="pill l" role="status">{form.ok}</p>{/if}
