@@ -673,7 +673,9 @@ function load(){try{const s=localStorage.getItem(KEY);if(s){S=JSON.parse(s);if(S
     if(!S.meta.oneField){S.meta.oneField=true;S.meta.fields=1;schedule()}else if(S.groups.some(G=>!G.assigned)){schedule()}if(!S.meta.sig)S.meta.sig=sigDefaults();if(!S.meta.sig.v2){S.meta.sig.hornLen=0.8;S.meta.sig.v2=true}return}}}catch(e){}seed()}
 function saveFav(){try{localStorage.setItem(FAVKEY,JSON.stringify(fav))}catch(e){}}
 function toast(t){const el=document.getElementById('toast');el.textContent=t;el.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>el.hidden=true,2800)}
-function view(){const h=location.hash.slice(1);return VIEWS.some(v=>v[0]===h)?h:'planung'}
+function hashView(){let h='';try{h=location.hash.slice(1)}catch(e){}return VIEWS.some(v=>v[0]===h)?h:null}
+function view(){return ui.view||hashView()||'planung'}
+function nav(v){ui.view=v;ui.confirm=null;try{history.replaceState(null,'','#'+v)}catch(e){}render();try{window.scrollTo(0,0)}catch(e){}}
 function qrSvg(text,cell){try{const q=qrcode(0,'M');q.addData(text);q.make();return q.createSvgTag(cell,0)}catch(e){return `<div style="width:100%;max-width:120px;aspect-ratio:1;display:grid;place-items:center;border:2px dashed #0C1E44;font-size:10px;color:#0C1E44">QR-Code</div>`}}
 function busyInput(){const a=document.activeElement;return a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)&&!a.closest('#simbar')}
 
@@ -683,7 +685,7 @@ function render(){
   const v=view();
   const gs=document.getElementById('gsc'),fs=document.getElementById('fansc');
   const keep={gx:gs?gs.scrollLeft:null,fy:fs?fs.scrollTop:null};
-  document.getElementById('tabs').innerHTML=VIEWS.map(([k,l])=>`<a href="#${k}" class="${k===v?'on':''}${can(k)?'':' lock'}" ${can(k)?'':'title="Anmeldung oder andere Rolle nötig"'}>${l}</a>`).join('');
+  document.getElementById('tabs').innerHTML=VIEWS.map(([k,l])=>`<a href="#${k}" data-act="nav" data-v="${k}" class="${k===v?'on':''}${can(k)?'':' lock'}" ${can(k)?'':'title="Anmeldung oder andere Rolle nötig"'}>${l}</a>`).join('');
   document.getElementById('hdrInfo').textContent=`${S.meta.bewerb} · ${S.meta.runde} · ${S.meta.ort} · ${S.meta.datum}`;
   document.getElementById('simbar').innerHTML=simBar();
   document.getElementById('userbox').innerHTML=userBox();
@@ -1230,7 +1232,8 @@ const act={
   setf(d){const g=S.games.find(x=>x.id===ui.sel);g.field=+d.f;g.moved=true;save();render()},
   shift(d){const g=S.games.find(x=>x.id===ui.sel);g.start+= +d.d;g.moved=true;save();render()},
   toend(){const g=S.games.find(x=>x.id===ui.sel);g.start=Math.max(...S.games.filter(x=>x.field===g.field&&x!==g).map(x=>x.start+dur(x)))+(+grp(g.gid).gap);g.moved=true;save();render();toast('Spiel ans Ende verschoben')},
-  goto(d){if(d.f){ui.gField=ui.tField=+d.f}location.hash=d.v},
+  goto(d){if(d.f){ui.gField=ui.tField=+d.f}nav(d.v)},
+  nav(d){nav(d.v)},
   gf(d){ui.gField=+d.f;ui.confirm=null;render()},
   tf(d){ui.tField=+d.f;render()},
   present(){ui.present=!ui.present;render()},
@@ -1323,7 +1326,7 @@ document.addEventListener('keydown',e=>{
   if(e.code==='Space'){e.preventDefault();ensureAudio();if(g.runSince)act.stop();else if(g.phase!=='ende')act.start()}
   else if(e.key==='h'||e.key==='H'){ensureAudio();act.horn()}
 });
-document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b||b.disabled)return;if(b.dataset.act==='sel'&&dragging)return;if(b.tagName==='INPUT'&&b.type!=='checkbox')return;act[b.dataset.act](b.dataset,b)});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b||b.disabled)return;if(b.tagName==='A')e.preventDefault();if(b.dataset.act==='sel'&&dragging)return;if(b.tagName==='INPUT'&&b.type!=='checkbox')return;act[b.dataset.act](b.dataset,b)});
 document.addEventListener('change',e=>{
   const t=e.target;
   if(t.dataset.sim){if(t.dataset.sim==='autoShift')S.meta.autoShift=t.checked;else{S.sim[t.dataset.sim]=t.checked;if(t.dataset.sim==='auto'){S.sim.driver=TAB;toast(t.checked?'Autopilot an: Spiele laufen von selbst':'Autopilot aus')}}save();render()}
@@ -1424,6 +1427,6 @@ function tick(){
   if((ch||tk%4===0)&&['live','zeitplan','fan','tafel','info','gericht','spielplan','tabellen'].includes(view()))safeRender();
 }
 setInterval(tick,250);
-window.addEventListener('hashchange',()=>{ui.confirm=null;render()});
+window.addEventListener('hashchange',()=>{const hv=hashView();if(hv&&hv!==ui.view){ui.view=hv;ui.confirm=null;render()}});
 load();render();
 </script>
