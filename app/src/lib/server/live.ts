@@ -4,6 +4,7 @@ import { EventEmitter } from 'node:events';
 import { tabelle } from '#lib/domain/tabelle.ts';
 import { getDb, schema as t } from './db/index.ts';
 import { ladeRunde } from './turnier.ts';
+import { prognose } from './ablauf.ts';
 import { asc, eq, inArray } from 'drizzle-orm';
 
 export type LiveNachricht =
@@ -27,6 +28,7 @@ export async function liveStand(rundeId: number) {
 	const r = await ladeRunde(rundeId);
 	if (!r) return null;
 	const db = await getDb();
+	const p = prognose(r);
 	const alle = r.gruppen.flatMap((g) =>
 		g.spiele.map((s) => ({
 			id: s.id,
@@ -37,6 +39,8 @@ export async function liveStand(rundeId: number) {
 			pauseMin: g.halbzeitpause,
 			feld: s.feld,
 			start: s.start,
+			/** voraussichtlicher Beginn (Minuten), aus Anpfiff/Abpfiff und laufender Uhr */
+			prognose: Math.round(p.get(s.id)?.start ?? s.start),
 			heim: s.heim.name,
 			gast: s.gast.name,
 			heimKurz: s.heim.kurz || s.heim.name,
@@ -51,7 +55,9 @@ export async function liveStand(rundeId: number) {
 			gestrichen: s.gestrichen
 		}))
 	);
-	const offen = alle.filter((s) => s.status !== 'beendet' && !s.gestrichen).sort((a, b) => a.start - b.start);
+	const offen = alle
+		.filter((s) => s.status !== 'beendet' && !s.gestrichen)
+		.sort((a, b) => Number(a.status === 'geplant') - Number(b.status === 'geplant') || a.prognose - b.prognose || a.start - b.start);
 	const felder = Array.from({ length: Math.max(1, r.felder) }, (_, i) => i + 1).map((feld) => {
 		const amFeld = offen.filter((s) => s.feld === feld);
 		return { feld, spiel: amFeld[0] ?? null, naechste: amFeld.slice(1, 5) };

@@ -1,0 +1,56 @@
+import { error, fail } from '@sveltejs/kit';
+import { darf } from '#lib/rollen.ts';
+import { dauer, hhmm } from '#lib/domain/zeitplan.ts';
+import { AblaufFehler, planAnpassen, prognose, reihenfolge, verschieben } from '#lib/server/ablauf.ts';
+import { ladeRunde } from '#lib/server/turnier.ts';
+import type { Actions, PageServerLoad } from './$types';
+
+export const load: PageServerLoad = async ({ params, locals }) => {
+	const r = await ladeRunde(Number(params.id));
+	if (!r) error(404, 'Runde nicht gefunden');
+	const p = prognose(r);
+	const gruppenIndex = new Map(r.gruppen.map((g, i) => [g.id, i]));
+	const felder = reihenfolge(r).map((liste, f) => ({
+		feld: f + 1,
+		spiele: liste.map(({ s, g }) => ({
+			id: s.id,
+			nr: s.nr,
+			gruppe: g.name,
+			farbe: (gruppenIndex.get(g.id) ?? 0) % 6,
+			heim: s.heim.kurz || s.heim.name,
+			gast: s.gast.kurz || s.gast.name,
+			plan: s.start,
+			prognose: Math.round(p.get(s.id)?.start ?? s.start),
+			dauer: dauer(g),
+			status: s.status,
+			ergebnis: s.status === 'beendet' ? `${s.toreHeim}:${s.toreGast}` : null
+		}))
+	}));
+	const gestrichen = r.gruppen.flatMap((g) => g.spiele.filter((s) => s.gestrichen || s.nichtAngetreten).map((s) => ({ id: s.id, gruppe: g.name, nr: s.nr })));
+	return {
+		runde: { id: r.id, nr: r.nr, ort: r.ort, felder: r.felder, beginn: r.beginn },
+		felder,
+		pausen: r.pausen.map((p) => ({ beginn: hhmm(p.beginn), dauer: p.dauer, name: p.bezeichnung })),
+		gestrichen,
+		darfPlanen: darf(locals.benutzer?.rolle, 'planung')
+	};
+};
+
+export const actions: Actions = {
+	verschieben: async ({ request, params }) => {
+		const f = await request.formData();
+		const feld = Number(f.get('feld'));
+		const ids = String(f.get('ids') ?? '').split(',').filter(Boolean).map(Number);
+		try {
+			const n = await verschieben(Number(params.id), feld, ids);
+			return { ok: n ? `Reihenfolge gespeichert, ${n} ${n === 1 ? 'Spiel hat' : 'Spiele haben'} eine neue Zeit.` : 'Reihenfolge gespeichert.' };
+		} catch (e) {
+			if (e instanceof AblaufFehler) return fail(409, { fehler: e.message });
+			throw e;
+		}
+	},
+	anpassen: async ({ params }) => {
+		const n = await planAnpassen(Number(params.id));
+		return { ok: n ? `Plan angepasst: ${n} ${n === 1 ? 'Spiel hat' : 'Spiele haben'} eine neue Zeit. Aushänge neu drucken.` : 'Der Plan stimmt bereits mit der Prognose überein.' };
+	}
+};

@@ -41,7 +41,10 @@ export const GET: RequestHandler = async ({ params, request }) => {
 				if (n.typ === 'stand') void neuSenden();
 				else schick('signal', n);
 			});
+			let takt = 0;
 			herz = setInterval(() => {
+				// jede Minute den ganzen Stand (Prognose wandert, solange eine Uhr steht), sonst nur ein Lebenszeichen
+				if (++takt % 4 === 0) return void neuSenden();
 				try {
 					c.enqueue(enc.encode(`: ok ${Date.now()}\n\n`));
 				} catch {

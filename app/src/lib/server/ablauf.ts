@@ -1,0 +1,106 @@
+// Ablauf eines Turniertags auf dem Server: Prognose aus den Live-Daten, Spiele verschieben, Plan an die Verspätung anpassen.
+import { eq } from 'drizzle-orm';
+import { ablaufBerechnen, minutenWien, type ASpiel } from '#lib/domain/ablauf.ts';
+import { pausenRest, restzeit, type Phase, type UhrStand } from '#lib/domain/uhr.ts';
+import { dauer, hhmm } from '#lib/domain/zeitplan.ts';
+import { getDb, schema as t } from './db/index.ts';
+import { senden } from './live.ts';
+import { ladeRunde, protokoll, type RundeDetail } from './turnier.ts';
+
+type RSpiel = RundeDetail['gruppen'][number]['spiele'][number];
+type RGruppe = RundeDetail['gruppen'][number];
+
+const zaehlt = (s: RSpiel) => !s.gestrichen && !s.nichtAngetreten;
+const gespielt = (s: RSpiel) => s.status !== 'geplant';
+
+/** Tatsächlicher Anfang und (erwartetes) Ende eines gespielten oder laufenden Spiels in Minuten. */
+function istZeiten(s: RSpiel, g: RGruppe, jetzt: number) {
+	const d = dauer(g);
+	const start = s.anpfiff ? minutenWien(s.anpfiff) : s.start;
+	if (s.status === 'beendet' || s.phase === 'ende') return { start, ende: s.abpfiff ? minutenWien(s.abpfiff) : start + d };
+	const u: UhrStand = { phase: s.phase as Phase, gelaufenMs: s.gelaufenMs, laeuftSeit: s.laeuftSeit, pauseSeit: s.pauseSeit, halbzeitMin: g.halbzeit, pauseMin: g.halbzeitpause };
+	const hz = g.halbzeit * 60_000;
+	const rest = u.phase === 'h1' ? restzeit(u, jetzt) + g.halbzeitpause * 60_000 + hz : u.phase === 'hp' ? pausenRest(u, jetzt) + hz : u.phase === 'h2' ? restzeit(u, jetzt) : d * 60_000;
+	return { start, ende: minutenWien(jetzt) + rest / 60_000 };
+}
+
+/** Spiele je Feld in Spielreihenfolge: gespielte nach tatsächlichem Anpfiff, dann offene nach Plan. */
+export function reihenfolge(r: RundeDetail) {
+	const alle = r.gruppen.flatMap((g) => g.spiele.filter(zaehlt).map((s) => ({ s, g })));
+	const schluessel = (x: { s: RSpiel }) => [gespielt(x.s) ? 0 : 1, gespielt(x.s) ? (x.s.anpfiff ?? x.s.start * 60_000) : x.s.start, x.s.id];
+	return Array.from({ length: Math.max(1, r.felder) }, (_, f) =>
+		alle
+			.filter((x) => x.s.feld === f + 1)
+			.sort((a, b) => {
+				const [a1, a2, a3] = schluessel(a);
+				const [b1, b2, b3] = schluessel(b);
+				return a1 - b1 || a2 - b2 || a3 - b3;
+			})
+	);
+}
+
+function eingabe(r: RundeDetail, felder: ReturnType<typeof reihenfolge>, ist: (s: RSpiel, g: RGruppe) => ASpiel['ist'], nichtVorPlan: boolean) {
+	return {
+		beginn: hhmm(r.beginn),
+		pauseGruppenwechsel: r.pauseGruppenwechsel,
+		pausen: r.pausen.map((p) => ({ beginn: hhmm(p.beginn), dauer: p.dauer })),
+		gruppen: r.gruppen.map((g) => ({ id: g.id, halbzeit: g.halbzeit, halbzeitpause: g.halbzeitpause, pauseNachSpiel: g.pauseNachSpiel, zyklus: g.zyklus })),
+		felder: felder.map((l) => l.map(({ s, g }) => ({ id: s.id, gruppeId: g.id, heim: s.heimId, gast: s.gastId, plan: s.start, ist: ist(s, g) }))),
+		nichtVorPlan
+	};
+}
+
+/** Prognose: wann beginnen die Spiele voraussichtlich, gemessen an Anpfiff, Abpfiff und laufender Uhr? */
+export function prognose(r: RundeDetail, jetzt = Date.now()) {
+	return ablaufBerechnen(eingabe(r, reihenfolge(r), (s, g) => (gespielt(s) ? istZeiten(s, g, jetzt) : undefined), true));
+}
+
+export class AblaufFehler extends Error {}
+
+/** Neue Reihenfolge der offenen Spiele eines Feldes übernehmen und die Planzeiten neu berechnen. */
+export async function verschieben(rundeId: number, feld: number, ids: number[]) {
+	const r = await ladeRunde(rundeId);
+	if (!r) throw new AblaufFehler('Runde nicht gefunden.');
+	const felder = reihenfolge(r);
+	const liste = felder[feld - 1];
+	if (!liste) throw new AblaufFehler('Unbekanntes Feld.');
+	const offen = liste.filter((x) => !gespielt(x.s));
+	const neu = ids.map((id) => offen.find((x) => x.s.id === id));
+	if (neu.length !== offen.length || neu.some((x) => !x) || new Set(ids).size !== ids.length)
+		throw new AblaufFehler('Der Zeitplan hat sich inzwischen geändert – bitte neu laden.');
+	felder[feld - 1] = [...liste.filter((x) => gespielt(x.s)), ...(neu as typeof offen)];
+
+	// Plan neu rechnen: gespielte Spiele zählen hier mit ihrer Planzeit (Verspätungen zeigt die Prognose)
+	const plan = ablaufBerechnen(eingabe(r, felder, (s, g) => (gespielt(s) ? { start: s.start, ende: s.start + dauer(g) } : undefined), false));
+	const n = await speichern(r, plan);
+	await protokoll('zeitplan.verschieben', `Zeitplan${r.felder > 1 ? ` Feld ${feld}` : ''} umgestellt (${n} Spiele mit neuer Zeit)`, { rundeId, feld, ids });
+	senden(rundeId, { typ: 'stand' });
+	return n;
+}
+
+/** Planzeiten der offenen Spiele auf die aktuelle Prognose setzen (z. B. für neue Aushänge). */
+export async function planAnpassen(rundeId: number) {
+	const r = await ladeRunde(rundeId);
+	if (!r) throw new AblaufFehler('Runde nicht gefunden.');
+	const p = prognose(r);
+	const n = await speichern(r, p);
+	await protokoll('zeitplan.anpassen', `Zeitplan an die Verspätung angepasst (${n} Spiele mit neuer Zeit)`, { rundeId });
+	senden(rundeId, { typ: 'stand' });
+	return n;
+}
+
+async function speichern(r: RundeDetail, zeiten: Map<number, { start: number }>) {
+	const db = await getDb();
+	let n = 0;
+	for (const g of r.gruppen)
+		for (const s of g.spiele) {
+			const z = zeiten.get(s.id);
+			if (!z || gespielt(s)) continue;
+			const start = Math.ceil(z.start - 0.01);
+			if (start === s.start) continue;
+			await db.update(t.spiel).set({ start }).where(eq(t.spiel.id, s.id));
+			n++;
+		}
+	return n;
+}
+

@@ -104,7 +104,7 @@
 	{:else if !spiel || !uhr}
 		<div class="panel"><h3>Alle Spiele{mehrFelder ? ` auf Feld ${feld}` : ''} sind beendet.</h3></div>
 	{:else}
-		<p class="sub">{spiel.gruppe} · Spiel {spiel.nr} · Plan {uhrzeit(spiel.start)} · 2 × {spiel.halbzeitMin} min, Pause {spiel.pauseMin} min</p>
+		<p class="sub">{spiel.gruppe} · Spiel {spiel.nr} · Plan {uhrzeit(spiel.start)}{#if spiel.status === "geplant" && spiel.prognose !== spiel.start} · voraussichtlich <b>{uhrzeit(spiel.prognose)}</b>{/if} · 2 × {spiel.halbzeitMin} min, Pause {spiel.pauseMin} min</p>
 		<div class="court">
 			<div class="timerbox">
 				{#if band}<div class="band fc{feld}" role="status">{band.text}</div>{/if}
@@ -153,15 +153,30 @@
 					<div class="row"><span>{mmss(e.spielzeitMs)} · {e.halbzeit}. HZ</span><span>{e.art === 'tor' ? 'Tor' : e.detail} {seiteName(e.seite)}</span></div>
 				{:else}<p class="sub">Noch keine Ereignisse.</p>{/each}
 				<h3>Als Nächstes</h3>
-				{#each feldDaten?.naechste ?? [] as n (n.id)}
-					<div class="row"><span>{uhrzeit(n.start)} · {n.heimKurz} – {n.gastKurz}</span><span class="pill n">{n.gruppe}</span></div>
-				{:else}<p class="sub">Keine weiteren Spiele.</p>{/each}
+					{#if feldDaten?.naechste.length}
+					<div class="naechste">
+						<span class="kopfz">Plan</span><span class="kopfz">Neu</span><span class="kopfz">Spiel</span><span class="kopfz"></span>
+						{#each feldDaten.naechste as n (n.id)}
+							{@const v = n.prognose - n.start}
+							<span class="zt" class:alt={v !== 0}>{uhrzeit(n.start)}</span>
+							<span class="zt">{#if v !== 0}<b class:spaet={v > 0}>{uhrzeit(n.prognose)}</b>{:else}–{/if}</span>
+							<span>{n.heimKurz} – {n.gastKurz}</span>
+							<span class="pill n">{n.gruppe}</span>
+						{/each}
+					</div>
+				{:else}<p class="sub">Keine weiteren Spiele.</p>{/if}
 			</div>
 		</div>
 	{/if}
 </div>
 
 <style>
+	.naechste { display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; gap: 6px 12px; align-items: center; font-size: 14px; }
+	.naechste > span { padding-block: 3px; }
+	.kopfz { font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--grau); }
+	.zt { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+	.zt.alt { color: var(--grau); text-decoration: line-through; }
+	.spaet { color: var(--warn); }
 	.court { display: grid; gap: 16px; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); }
 	@media (max-width: 1100px) { .court { grid-template-columns: minmax(0, 1fr); } }
 	.timerbox { position: relative; background: #0c1e44; color: #fff; border-radius: 14px; padding: 18px; display: flex; flex-direction: column; gap: 12px; align-items: center; text-align: center; }

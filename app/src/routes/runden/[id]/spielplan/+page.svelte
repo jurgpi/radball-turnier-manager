@@ -13,6 +13,7 @@
 	<div class="bar">
 		<h1>Spielplan · {r.nr}. Runde {r.ort}</h1><span class="sp"></span>
 		<a class="btn" href="/runden/{r.id}/tabellen">Tabellen</a>
+		<a class="btn" href="/runden/{r.id}/zeitplan">Zeitplan</a>
 		<a class="btn" href="/runden/{r.id}/gericht">Wettkampfgericht</a>
 		<a class="btn" href="/runden/{r.id}/tafel" target="_blank" rel="noopener">Anzeigetafel ↗</a>
 	</div>

@@ -59,7 +59,7 @@
 			<div><div class="team">{spiel.gast}</div><div class="tore">{spiel.toreGast}</div></div>
 		</div>
 		<div class="letztes">
-			{#if spiel.phase === 'geplant'}Anpfiff um {uhrzeit(spiel.start)}{:else if letztes}{letztes.art === 'tor' ? 'Tor für' : letztes.detail + ' ·'} {wer(letztes.seite)}{/if}
+			{#if spiel.phase === 'geplant'}Anpfiff um {uhrzeit(spiel.prognose)}{:else if letztes}{letztes.art === 'tor' ? 'Tor für' : letztes.detail + ' ·'} {wer(letztes.seite)}{/if}
 		</div>
 		<div class="unten">
 			<div>
@@ -74,7 +74,7 @@
 				<h3>Nächste Spiele</h3>
 				<table>
 					<tbody>
-						{#each f?.naechste ?? [] as n (n.id)}<tr><td>{uhrzeit(n.start)}</td><td>{n.heimKurz} – {n.gastKurz}</td></tr>{:else}<tr><td>–</td></tr>{/each}
+						{#each f?.naechste ?? [] as n (n.id)}<tr><td>{uhrzeit(n.prognose)}</td><td>{n.heimKurz} – {n.gastKurz}</td></tr>{:else}<tr><td>–</td></tr>{/each}
 					</tbody>
 				</table>
 			</div>
