@@ -3,6 +3,7 @@
 // - 30 s vor Pausenende kommt ein Hinweissignal; die 2. Halbzeit startet das Gericht von Hand (Schiedsrichter pfeift an).
 // - Läuft die 2. Halbzeit ab, bleibt die Uhr bei 00:00 stehen; „Spiel beenden“ bestätigt das Gericht.
 // Zeitgeber werden nach einem Neustart des Servers aus der Datenbank wiederhergestellt.
+import { akteur, UHR, type Akteur } from './akteur.ts';
 import { and, desc, eq, isNotNull, or } from 'drizzle-orm';
 import { ablaufZeitpunkt, gelaufen, halbzeitMs, mmss, restzeit, type Phase, type UhrStand } from '#lib/domain/uhr.ts';
 import { getDb, schema as t } from './db/index.ts';
@@ -88,18 +89,18 @@ async function halbzeitAbgelaufen(spielId: number) {
 	if (ablauf === null || ablauf > Date.now() + 50) return; // inzwischen gestoppt oder korrigiert
 	if (u.phase === 'h1') {
 		await speichern(spielId, { phase: 'hp', gelaufenMs: 0, laeuftSeit: null, pauseSeit: ablauf });
-		await protokoll('uhr.halbzeit', `Halbzeit: ${name(s)}`, { spielId });
+		await protokoll('uhr.halbzeit', `Halbzeit: ${name(s)}`, { spielId }, UHR);
 		await signal(spielId, 'halbzeit', 'Halbzeit');
 	} else if (u.phase === 'h2') {
 		await speichern(spielId, { gelaufenMs: halbzeitMs(u), laeuftSeit: null });
-		await protokoll('uhr.spielzeit', `Spielzeit abgelaufen: ${name(s)}`, { spielId });
+		await protokoll('uhr.spielzeit', `Spielzeit abgelaufen: ${name(s)}`, { spielId }, UHR);
 		await signal(spielId, 'ende', 'Spielende');
 	}
 	await zeitgeberPlanen(spielId);
 	await aktualisieren(spielId);
 }
 
-export async function aktion(spielId: number, a: Aktion, wer = { name: 'Wettkampfgericht', rolle: 'gericht' }) {
+export async function aktion(spielId: number, a: Aktion, wer: Akteur = akteur()) {
 	const db = await getDb();
 	const s = await ladeSpiel(spielId);
 	if (s.status === 'beendet' && a.art !== 'hupe') throw new UhrFehler('Das Spiel ist bereits beendet.');

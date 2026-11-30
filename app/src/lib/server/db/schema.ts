@@ -143,14 +143,25 @@ export const spielereignis = pgTable('spielereignis', {
 	zeit: timestamp('zeit', { withTimezone: true }).notNull().defaultNow()
 });
 
-/** Benutzer mit Rolle; Anmeldung später über Google. */
+/** Benutzer mit Rolle; Anmeldung über Google (E-Mail muss hier eingetragen sein). */
 export const benutzer = pgTable('benutzer', {
 	id: serial('id').primaryKey(),
 	name: text('name').notNull(),
 	email: text('email').notNull().unique(),
 	/** admin | leitung | kommissaer | gericht */
 	rolle: text('rolle').notNull(),
-	aktiv: boolean('aktiv').notNull().default(true)
+	aktiv: boolean('aktiv').notNull().default(true),
+	angelegt: timestamp('angelegt', { withTimezone: true }).notNull().defaultNow(),
+	letzteAnmeldung: timestamp('letzte_anmeldung', { withTimezone: true })
+});
+
+/** Angemeldete Geräte. Gespeichert wird nur der Hash des Cookie-Werts. */
+export const sitzung = pgTable('sitzung', {
+	id: text('id').primaryKey(),
+	benutzerId: integer('benutzer_id')
+		.notNull()
+		.references(() => benutzer.id, { onDelete: 'cascade' }),
+	ablauf: timestamp('ablauf', { withTimezone: true }).notNull()
 });
 
 /** Ereignis-Protokoll: Grundlage für den Abgleich Laptop ⇄ Server und das Änderungsprotokoll. Wird nur ergänzt. */

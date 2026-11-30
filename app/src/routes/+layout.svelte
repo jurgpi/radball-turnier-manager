@@ -3,7 +3,10 @@
 	import '../app.css';
 	import type { LayoutProps } from './$types';
 
-	let { children }: LayoutProps = $props();
+	import { darf, ROLLEN, istRolle } from '#lib/rollen.ts';
+
+	let { children, data }: LayoutProps = $props();
+	const b = $derived(data.benutzer);
 </script>
 
 <svelte:head>
@@ -20,6 +23,17 @@
 	<header class="kopf">
 		<a href="/" class="marke">Radball Turniermanager</a>
 		<span class="pill d">Entwicklungsstand</span>
+		<span class="sp"></span>
+		{#if b}
+			{#if darf(b.rolle, 'verwaltung')}
+				<a class="btn sm" href="/benutzer">Benutzer</a>
+				<a class="btn sm" href="/protokoll">Protokoll</a>
+			{/if}
+			<span class="wer">{b.name}<small>{istRolle(b.rolle) ? ROLLEN[b.rolle] : b.rolle}</small></span>
+			<form method="POST" action="/logout"><button class="sm">Abmelden</button></form>
+		{:else}
+			<a class="btn sm" href="/login">Anmelden</a>
+		{/if}
 	</header>
 	{@render children()}
 </div>
@@ -32,6 +46,10 @@
 		padding-block: 12px;
 		border-bottom: 1px solid var(--line);
 	}
+	.kopf { flex-wrap: wrap; }
+	.sp { flex: 1; }
+	.wer { display: flex; flex-direction: column; line-height: 1.15; font-weight: 600; font-size: 14px; }
+	.wer small { color: var(--grau); font-weight: 400; font-size: 12px; }
 	.marke {
 		font-family: var(--display);
 		font-weight: 800;

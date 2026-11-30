@@ -38,6 +38,32 @@ Geschätzte Kosten: ca. 25–35 € im Monat (VM ~15 €, App ~5–15 €, Rest 
 - Nie ins Repository schreiben.
 - Zugriff auf die VM ohne offenen Port über **Run Command** (Azure-Portal → VM → „Befehl ausführen“ oder `az vm run-command invoke`). Notfall-SSH-Schlüssel: `%USERPROFILE%\.ssh\radball_vm` (Benutzer `radballadmin`), dafür müsste vorübergehend ein Zugang (z. B. Azure Bastion) eingerichtet werden.
 
+## Anmeldung mit Google
+
+Ohne Anmeldung offen: Anzeigetafel, Tabellen, Live-Strom. Alles andere braucht ein Google-Konto, das in **Benutzer** eingetragen ist.
+
+| Rolle | darf |
+|---|---|
+| Wettkampfgericht | Uhr, Tore, Strafen, Hupe |
+| Kommissär | zusätzlich Ergebnisse nachtragen und korrigieren |
+| Turnierleitung | zusätzlich Planung (Bewerbe, Runden, Gruppen, Zeitplan) |
+| Administration | zusätzlich Benutzer verwalten und Protokoll lesen |
+
+**Einmalig einrichten**
+
+1. [Google Cloud Console](https://console.cloud.google.com/) → neues Projekt „Radball Turniermanager“.
+2. *APIs & Dienste → OAuth-Zustimmungsbildschirm* (Google Auth Platform): Typ **Extern**, App-Name „Radball Turniermanager“, Support-E-Mail; Bereiche nur `openid`, `email`, `profile`. Danach **App veröffentlichen** (sonst können sich nur eingetragene Testnutzer anmelden – für diese Bereiche ist keine Prüfung durch Google nötig).
+3. *Clients → Client erstellen*: Typ **Webanwendung**, autorisierte Weiterleitungs-URIs:
+   - `https://ca-radball-turnier.happysmoke-867da9e5.austriaeast.azurecontainerapps.io/auth/google/callback`
+   - `http://localhost:5173/auth/google/callback` (Entwicklung)
+4. Client-ID und Client-Secret in Azure hinterlegen – das Skript fragt beides und die Administrator-Adresse(n) ab:
+   ```powershell
+   powershell -File tools\azure-google-anmeldung.ps1
+   ```
+5. Mit einer der Administrator-Adressen anmelden, unter **Benutzer** alle weiteren Personen mit Rolle eintragen.
+
+Lokal (Entwicklung) gibt es auf `/login` zusätzlich eine Test-Anmeldung je Rolle ohne Google. Für Google lokal die Umgebungsvariablen `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` und `ADMIN_EMAILS` vor dem Start von `npm run dev` in der Shell setzen.
+
 ## App aktualisieren
 
 Jeder Push auf `main` mit Änderungen unter `app/` baut ein neues Image (`:latest` und `:<commit>`). Danach die App auf dieses Image umstellen:

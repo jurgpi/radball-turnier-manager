@@ -1,4 +1,4 @@
-# Stellt die Azure Container App auf das Image des aktuellen Stands von origin/main um.
+﻿# Stellt die Azure Container App auf das Image des aktuellen Stands von origin/main um.
 # Voraussetzung: Azure CLI angemeldet (az login), GitHub hat das Image für diesen Commit gebaut.
 # Aufruf: powershell -File tools\azure-aktualisieren.ps1
 $ErrorActionPreference = 'Stop'
