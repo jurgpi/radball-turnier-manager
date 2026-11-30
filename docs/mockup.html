@@ -352,7 +352,7 @@ a.acct{display:flex;justify-content:flex-start;color:var(--fg)}
 
 <div class="app">
   <header class="top">
-    <div class="brand"><b>Radball Turniermanager</b><span id="hdrInfo"></span><span class="mock">Klick-Mockup · Beispieldaten · Version 28</span><span id="userbox" class="userbox"></span></div>
+    <div class="brand"><b>Radball Turniermanager</b><span id="hdrInfo"></span><span class="mock">Klick-Mockup · Beispieldaten · Version 29</span><span id="userbox" class="userbox"></span></div>
     <div class="simbar" id="simbar"></div>
     <nav class="tabs" id="tabs"></nav>
   </header>
@@ -658,7 +658,7 @@ function checkSignals(){
 function flashHTML(field,mini){const fl=ui.flash[field];if(!fl||Date.now()>fl.until||(mini&&fl.kind==='horn'&&Date.now()>fl.until-500))return '';return `<div class="flash fc${field} ${fl.kind}${mini?' mini':''}" role="status">${fl.label}</div>`}
 
 /* ---------- Speichern / Sync ---------- */
-let bc=null;try{bc=new BroadcastChannel(KEY);bc.onmessage=e=>{S=e.data;FC=forecast();safeRender()}}catch(e){}
+let bc=null;try{bc=new BroadcastChannel(KEY);bc.onmessage=e=>{const d=e.data;if(!d||!d.schema||d.schema<2||!d.users)return;S=d;FC=forecast();safeRender()}}catch(e){}
 /* Simulierter Abgleich Turnier-Laptop ⇄ Server: mit Internet geht jede Änderung sofort raus, ohne kommt sie in die Warteschlange */
 function syncDefaults(){return{online:true,queue:0,sent:0,last:null,snap:null,offAt:null}}
 function syncTrack(){if(!S.sync)S.sync=syncDefaults();if(!S.users)S.users=usersDefault();if(!S.audit)S.audit=[];const y=S.sync;if(y.online){y.sent++;y.last=nowMs()}else y.queue++}
@@ -669,7 +669,7 @@ function syncPanel(){const y=S.sync||syncDefaults(),st=syncState();
     <div class="bar"><span class="pill n">${y.sent} Änderungen übertragen</span>${y.online?'':`<span class="pill d">offline seit ${hms(y.offAt)}</span>`}<span class="pill g">${S.meta.runde} wird in der Halle geführt · online nur lesbar</span></div>
     <p class="note">${y.online?'Jede Eingabe in der Halle geht sofort an den Server. Fan-App und öffentliche Ergebnisse sind aktuell.':'In der Halle läuft alles weiter: Uhr, Buzzer, Tafel und Gericht hängen am Laptop. Die Fan-App zeigt den Stand vom Ausfall, bis die Verbindung zurück ist und die wartenden Änderungen nachgeschickt sind.'}</p>
   </div>`}
-function save(){syncTrack();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}try{bc&&bc.postMessage(S)}catch(e){}}
+function save(){S.schema=2;if(!S.users)S.users=usersDefault();if(!S.audit)S.audit=[];syncTrack();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}try{bc&&bc.postMessage(S)}catch(e){}}
 function load(){try{const s=localStorage.getItem(KEY);if(s){S=JSON.parse(s);if(S.sim&&S.breaks){if(!S.sync)S.sync=syncDefaults();if(S.meta.woGoals==null)S.meta.woGoals=5;if(!S.groups.find(G=>G.id==='JG')){let k=Object.keys(S.teams).length+100;const ids=['Höchst 1','Dornbirn 1','Mosnang 1'].map(n=>{const id='t'+(k++);S.teams[id]={name:n,short:short(n),prev:{pts:(k*7)%14+2,gf:(k*5)%12+6,ga:(k*3)%10+5}};return id});const JG={id:'JG',name:'Jugend',half:6,pause:3,gap:3,cycle:'JG',teams:ids};const ji=S.groups.findIndex(G=>G.id==='J');S.groups.splice(ji<0?S.groups.length:ji,0,JG);const J=grp('J');if(J)J.cycle='JG';genGames(JG);schedule()}
     if(!S.meta.j3){S.meta.j3=true;const J=grp('J');if(J&&J.teams.length<3&&!S.games.some(g=>g.gid==='J'&&isFixed(g))){const id='t'+(Object.keys(S.teams).length+200);S.teams[id]={name:'Mosnang 1',short:short('Mosnang 1'),prev:{pts:4,gf:7,ga:9}};J.teams.push(id);genGames(J);schedule()}}
     if(!S.meta.oneField){S.meta.oneField=true;S.meta.fields=1;schedule()}else if(S.groups.some(G=>!G.assigned)){schedule()}if(!S.meta.sig)S.meta.sig=sigDefaults();if(!S.meta.sig.v2){S.meta.sig.hornLen=0.8;S.meta.sig.v2=true}return}}}catch(e){}seed()}
@@ -1174,7 +1174,7 @@ function userBox(){const u=me();
     :`<a href="#login" class="btn sm p" data-act="login" role="button">Mit Google anmelden</a>`}
 function loginOverlay(){return `<div class="ovl" role="region" aria-label="Konto auswählen"><div class="ovl-box">
   <div class="sh-kick">Anmeldung mit Google</div><h2>Konto auswählen</h2><p class="sub">weiter zu Radball Turniermanager</p>
-  ${S.users.filter(u=>u.active).map(u=>`<a href="#login" class="btn acct" data-act="loginas" data-id="${u.id}" role="button"><span class="avatar" aria-hidden="true">${initials(u.name)}</span><span><b>${esc(u.name)}</b><small>${esc(u.email)}</small></span><span class="pill g">${ROLES[u.role].n}</span></a>`).join('')}
+  ${(S.users||(S.users=usersDefault())).filter(u=>u.active).map(u=>`<a href="#login" class="btn acct" data-act="loginas" data-id="${u.id}" role="button"><span class="avatar" aria-hidden="true">${initials(u.name)}</span><span><b>${esc(u.name)}</b><small>${esc(u.email)}</small></span><span class="pill g">${ROLES[u.role].n}</span></a>`).join('')}
   <p class="note">Im Mockup simuliert. Im echten Tool meldet man sich mit dem eigenen Google-Konto an. Zugang haben nur Konten, die ein Admin eingeladen hat.</p>
   <div><a href="#spielplan" class="btn sm" data-act="loginclose" role="button">Abbrechen</a></div></div></div>`}
 function vLocked(v){const u=me(),need=(ACCESS[v]||[]).map(r=>ROLES[r].n).join(', ');
