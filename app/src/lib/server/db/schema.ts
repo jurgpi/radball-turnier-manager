@@ -2,6 +2,7 @@
 // Eine Sprache für alles: PostgreSQL auf Azure, PGlite (eingebettetes PostgreSQL) auf dem Hallen-Laptop.
 import { relations } from 'drizzle-orm';
 import {
+	bigint,
 	boolean,
 	integer,
 	jsonb,
@@ -110,7 +111,36 @@ export const spiel = pgTable('spiel', {
 	toreGast: integer('tore_gast').notNull().default(0),
 	gestrichen: boolean('gestrichen').notNull().default(false),
 	/** „heim“ oder „gast“: diese Mannschaft ist nicht angetreten. */
-	nichtAngetreten: text('nicht_angetreten')
+	nichtAngetreten: text('nicht_angetreten'),
+	// Uhr (der Server hält den Stand, die Geräte rechnen nur hoch)
+	/** geplant | h1 | hp (Halbzeitpause) | h2 | ende */
+	phase: text('phase').notNull().default('geplant'),
+	/** bereits gelaufene Spielzeit der aktuellen Halbzeit in ms (ohne den laufenden Abschnitt) */
+	gelaufenMs: integer('gelaufen_ms').notNull().default(0),
+	/** Zeitpunkt (ms seit 1970), seit dem die Uhr läuft; null = angehalten */
+	laeuftSeit: bigint('laeuft_seit', { mode: 'number' }),
+	/** Beginn der Halbzeitpause (ms seit 1970) */
+	pauseSeit: bigint('pause_seit', { mode: 'number' }),
+	/** tatsächlicher Anpfiff und Abpfiff (ms seit 1970) */
+	anpfiff: bigint('anpfiff', { mode: 'number' }),
+	abpfiff: bigint('abpfiff', { mode: 'number' })
+});
+
+/** Ereignisse eines Spiels (Tore, Strafen) – Grundlage für Spielprotokoll und „Rückgängig“. */
+export const spielereignis = pgTable('spielereignis', {
+	id: serial('id').primaryKey(),
+	spielId: integer('spiel_id')
+		.notNull()
+		.references(() => spiel.id, { onDelete: 'cascade' }),
+	/** tor | strafe */
+	art: text('art').notNull(),
+	/** heim | gast */
+	seite: text('seite').notNull(),
+	/** bei Strafen: Verwarnung | 4-m-Strafstoß | Ausschluss */
+	detail: text('detail'),
+	halbzeit: integer('halbzeit').notNull(),
+	spielzeitMs: integer('spielzeit_ms').notNull(),
+	zeit: timestamp('zeit', { withTimezone: true }).notNull().defaultNow()
 });
 
 /** Benutzer mit Rolle; Anmeldung später über Google. */
@@ -167,4 +197,7 @@ export const mannschaftRelations = relations(mannschaft, ({ one, many }) => ({
 	gruppen: many(gruppeMannschaft),
 	heimSpiele: many(spiel, { relationName: 'heim' }),
 	gastSpiele: many(spiel, { relationName: 'gast' })
+}));
+export const spielereignisRelations = relations(spielereignis, ({ one }) => ({
+	spiel: one(spiel, { fields: [spielereignis.spielId], references: [spiel.id] })
 }));

@@ -13,6 +13,8 @@
 	<div class="bar">
 		<h1>Spielplan · {r.nr}. Runde {r.ort}</h1><span class="sp"></span>
 		<a class="btn" href="/runden/{r.id}/tabellen">Tabellen</a>
+		<a class="btn" href="/runden/{r.id}/gericht">Wettkampfgericht</a>
+		<a class="btn" href="/runden/{r.id}/tafel" target="_blank" rel="noopener">Anzeigetafel ↗</a>
 	</div>
 	{#if form?.fehler}<p class="err" role="alert">{form.fehler}</p>{/if}
 	{#if form?.ok}<p class="pill l" role="status">{form.ok}</p>{/if}
@@ -55,7 +57,7 @@
 			</tbody>
 		</table>
 	</div>
-	<p class="note">Ergebnisse hier sind die einfache Erfassung für den Anfang. Wettkampfgericht mit Uhr, Strafen und Korrekturen folgt in Phase 4.</p>
+	<p class="note">Hier werden Ergebnisse nachträglich eingetragen oder korrigiert. Live mit Uhr, Toren und Strafen läuft über das Wettkampfgericht.</p>
 </div>
 
 <style>

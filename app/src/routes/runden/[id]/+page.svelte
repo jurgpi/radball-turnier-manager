@@ -18,6 +18,8 @@
 		<span class="sp"></span>
 		<a class="btn" href="/runden/{r.id}/spielplan">Spielplan</a>
 		<a class="btn" href="/runden/{r.id}/tabellen">Tabellen</a>
+		<a class="btn" href="/runden/{r.id}/gericht">Wettkampfgericht</a>
+		<a class="btn" href="/runden/{r.id}/tafel" target="_blank" rel="noopener">Anzeigetafel ↗</a>
 	</div>
 	{#if form?.fehler}<p class="err" role="alert">{form.fehler}</p>{/if}
 	{#if form?.ok}<p class="pill l" role="status">{form.ok}</p>{/if}

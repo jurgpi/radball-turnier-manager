@@ -1,0 +1,91 @@
+// Live-Kanal: verteilt Änderungen einer Runde an alle offenen Geräte (Gericht, Anzeigetafel, später Infoscreen/Fan-App).
+// Ein Server-Prozess (eine Container-Instanz bzw. der Hallen-Laptop) – daher genügt ein Ereignis-Bus im Speicher.
+import { EventEmitter } from 'node:events';
+import { tabelle } from '#lib/domain/tabelle.ts';
+import { getDb, schema as t } from './db/index.ts';
+import { ladeRunde } from './turnier.ts';
+import { asc, eq, inArray } from 'drizzle-orm';
+
+export type LiveNachricht =
+	| { typ: 'stand' }
+	| { typ: 'signal'; feld: number; art: 'anpfiff' | 'halbzeit' | 'ende' | 'warnung' | 'hupe'; text: string };
+
+const bus = new EventEmitter();
+bus.setMaxListeners(500);
+
+export function abonnieren(rundeId: number, fn: (n: LiveNachricht) => void) {
+	const k = `runde:${rundeId}`;
+	bus.on(k, fn);
+	return () => bus.off(k, fn);
+}
+export function senden(rundeId: number, n: LiveNachricht) {
+	bus.emit(`runde:${rundeId}`, n);
+}
+
+/** Alles, was Gericht und Anzeigetafel für eine Runde brauchen. */
+export async function liveStand(rundeId: number) {
+	const r = await ladeRunde(rundeId);
+	if (!r) return null;
+	const db = await getDb();
+	const alle = r.gruppen.flatMap((g) =>
+		g.spiele.map((s) => ({
+			id: s.id,
+			nr: s.nr,
+			gruppeId: g.id,
+			gruppe: g.name,
+			halbzeitMin: g.halbzeit,
+			pauseMin: g.halbzeitpause,
+			feld: s.feld,
+			start: s.start,
+			heim: s.heim.name,
+			gast: s.gast.name,
+			heimKurz: s.heim.kurz || s.heim.name,
+			gastKurz: s.gast.kurz || s.gast.name,
+			toreHeim: s.toreHeim,
+			toreGast: s.toreGast,
+			status: s.status,
+			phase: s.phase,
+			gelaufenMs: s.gelaufenMs,
+			laeuftSeit: s.laeuftSeit,
+			pauseSeit: s.pauseSeit,
+			gestrichen: s.gestrichen
+		}))
+	);
+	const offen = alle.filter((s) => s.status !== 'beendet' && !s.gestrichen).sort((a, b) => a.start - b.start);
+	const felder = Array.from({ length: Math.max(1, r.felder) }, (_, i) => i + 1).map((feld) => {
+		const amFeld = offen.filter((s) => s.feld === feld);
+		return { feld, spiel: amFeld[0] ?? null, naechste: amFeld.slice(1, 5) };
+	});
+	const aktuelleIds = felder.map((f) => f.spiel?.id).filter((x): x is number => !!x);
+	const ereignisse = aktuelleIds.length
+		? await db.select().from(t.spielereignis).where(inArray(t.spielereignis.spielId, aktuelleIds)).orderBy(asc(t.spielereignis.id))
+		: [];
+	const tabellen = Object.fromEntries(
+		r.gruppen.map((g) => {
+			const namen = new Map(g.mannschaften.map((m) => [m.mannschaftId, m.mannschaft.kurz || m.mannschaft.name]));
+			const z = tabelle(
+				[...namen.keys()],
+				g.spiele.map((s) => ({ heim: s.heimId, gast: s.gastId, toreHeim: s.toreHeim, toreGast: s.toreGast, beendet: s.status === 'beendet', gestrichen: s.gestrichen }))
+			);
+			return [g.id, z.map((x) => ({ name: namen.get(x.mannschaft) ?? '?', spiele: x.spiele, tore: x.tore, gegentore: x.gegentore, punkte: x.punkte }))];
+		})
+	);
+	return {
+		serverZeit: Date.now(),
+		runde: { id: r.id, nr: r.nr, ort: r.ort, felder: r.felder, bewerb: r.bewerb.name },
+		felder,
+		ereignisse: ereignisse.map((e) => ({ id: e.id, spielId: e.spielId, art: e.art, seite: e.seite, detail: e.detail, halbzeit: e.halbzeit, spielzeitMs: e.spielzeitMs })),
+		tabellen
+	};
+}
+export type LiveStand = NonNullable<Awaited<ReturnType<typeof liveStand>>>;
+
+export async function rundeVonSpiel(spielId: number): Promise<number | null> {
+	const db = await getDb();
+	const [z] = await db
+		.select({ rundeId: t.gruppe.rundeId })
+		.from(t.spiel)
+		.innerJoin(t.gruppe, eq(t.gruppe.id, t.spiel.gruppeId))
+		.where(eq(t.spiel.id, spielId));
+	return z?.rundeId ?? null;
+}

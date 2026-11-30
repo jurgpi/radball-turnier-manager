@@ -39,6 +39,8 @@ export function getDb(): Promise<Db> {
 			const { seedDemo } = await import('../seed');
 			await seedDemo(db);
 		}
+		// laufende Spieluhren nach einem Neustart wieder überwachen (erst nachdem getDb() fertig ist)
+		setTimeout(() => void import('../uhr.ts').then((m) => m.uhrenWiederaufnehmen()).catch(console.error), 0);
 		return db;
 	});
 	return pending;
