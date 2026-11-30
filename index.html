@@ -406,7 +406,7 @@ function seed(){
     {id:'C2',name:'Schüler C2',half:5,pause:2,gap:2,teams:['Höchst 3','Sulz 1','Dornbirn 7','Höchst 5']},
     {id:'B',name:'Schüler B',half:5,pause:2,gap:2,teams:['Mosnang 1','Höchst 1','Mosnang 2','Dornbirn 2','Höchst 2','Dornbirn 3']},
     {id:'JG',name:'Jugend',half:6,pause:3,gap:3,cycle:'JG',teams:['Höchst 1','Dornbirn 1','Mosnang 1']},
-    {id:'J',name:'Junioren',half:6,pause:3,gap:3,cycle:'JG',teams:['Höchst 1','Dornbirn 1']}
+    {id:'J',name:'Junioren',half:6,pause:3,gap:3,cycle:'JG',teams:['Höchst 1','Dornbirn 1','Mosnang 1']}
   ];
   const teams={};let k=0;
   groups.forEach(g=>{g.teams=g.teams.map(n=>{const id='t'+(k++);teams[id]={name:n,short:short(n),prev:{pts:(k*7)%14+2,gf:(k*5)%12+6,ga:(k*3)%10+5}};return id})});
@@ -676,6 +676,7 @@ function syncPanel(){const y=S.sync||syncDefaults(),st=syncState();
   </div>`}
 function save(){syncTrack();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}try{bc&&bc.postMessage(S)}catch(e){}}
 function load(){try{const s=localStorage.getItem(KEY);if(s){S=JSON.parse(s);if(S.sim&&S.breaks){if(!S.sync)S.sync=syncDefaults();if(S.meta.woGoals==null)S.meta.woGoals=5;if(!S.groups.find(G=>G.id==='JG')){let k=Object.keys(S.teams).length+100;const ids=['Höchst 1','Dornbirn 1','Mosnang 1'].map(n=>{const id='t'+(k++);S.teams[id]={name:n,short:short(n),prev:{pts:(k*7)%14+2,gf:(k*5)%12+6,ga:(k*3)%10+5}};return id});const JG={id:'JG',name:'Jugend',half:6,pause:3,gap:3,cycle:'JG',teams:ids};const ji=S.groups.findIndex(G=>G.id==='J');S.groups.splice(ji<0?S.groups.length:ji,0,JG);const J=grp('J');if(J)J.cycle='JG';genGames(JG);schedule()}
+    if(!S.meta.j3){S.meta.j3=true;const J=grp('J');if(J&&J.teams.length<3&&!S.games.some(g=>g.gid==='J'&&isFixed(g))){const id='t'+(Object.keys(S.teams).length+200);S.teams[id]={name:'Mosnang 1',short:short('Mosnang 1'),prev:{pts:4,gf:7,ga:9}};J.teams.push(id);genGames(J);schedule()}}
     if(!S.meta.oneField){S.meta.oneField=true;S.meta.fields=1;schedule()}else if(S.groups.some(G=>!G.assigned)){schedule()}if(!S.meta.sig)S.meta.sig=sigDefaults();if(!S.meta.sig.v2){S.meta.sig.hornLen=0.8;S.meta.sig.v2=true}return}}}catch(e){}seed()}
 function saveFav(){try{localStorage.setItem(FAVKEY,JSON.stringify(fav))}catch(e){}}
 function toast(t){const el=document.getElementById('toast');el.textContent=t;el.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>el.hidden=true,2800)}
