@@ -4,5 +4,8 @@ import type { RequestHandler } from './$types';
 
 export const GET: RequestHandler = ({ url, cookies }) => {
 	if (!googleAktiv()) error(404, 'Google-Anmeldung ist nicht eingerichtet.');
-	redirect(303, googleUmleitung(url.origin, url.searchParams.get('ziel') ?? '/', cookies, url.protocol === 'https:'));
+	// SvelteKit 3 erlaubt Weiterleitungen nach außen nur auf ausdrücklich freigegebene Adressen
+	redirect(303, googleUmleitung(url.origin, url.searchParams.get('ziel') ?? '/', cookies, url.protocol === 'https:'), {
+		external: ['https://accounts.google.com']
+	});
 };
