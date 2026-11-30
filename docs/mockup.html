@@ -275,6 +275,9 @@ label.chk{display:flex;align-items:center;gap:6px;font-size:13.5px;font-weight:5
 .touch .side .bar:last-child [data-act=pen]{font-size:13px;padding:4px 6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media (max-width:1100px){.touch .court{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:560px){.touch .score2{grid-template-columns:minmax(0,1fr)}}
+/* Nur ein Spielfeld: alles Feldbezogene ausblenden */
+.one-field .fonly{display:none!important}
+.one-field .nx-row{grid-template-columns:3.6rem minmax(0,1fr) auto}
 /* Infoscreen */
 .info{background:var(--tafel);color:var(--tafel-fg);border-radius:16px;padding:clamp(16px,3vw,36px);display:flex;flex-direction:column;gap:20px;min-height:560px}
 .info h2{font-size:clamp(30px,4.5vw,56px);color:var(--tafel-fg);font-weight:800}
@@ -360,6 +363,8 @@ function toMin(s){const[a,b]=String(s).split(':').map(Number);return a*60+(b||0)
 function hm(m){m=((Math.round(m)%1440)+1440)%1440;return String(Math.floor(m/60)).padStart(2,'0')+':'+String(((m%60)+60)%60).padStart(2,'0')}
 function hms(ms){const s=Math.floor(ms/1000);return String(Math.floor(s/3600)).padStart(2,'0')+':'+String(Math.floor(s/60)%60).padStart(2,'0')+':'+String(s%60).padStart(2,'0')}
 function fmtMs(ms){const s=Math.ceil(Math.max(0,ms)/1000);return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')}
+function M(){return +S.meta.fields>1}
+function FL(n,sep){return M()?'Feld '+n+(sep||''):''}
 function grp(id){return S.groups.find(g=>g.id===id)}
 function tn(id,s){const t=S.teams[id];return t?(s?t.short:t.name):'?'}
 function dur(g){const G=grp(g.gid);return 2*G.half+G.pause}
@@ -533,7 +538,7 @@ function autoStep(g){
     }
     if(el>=H){const exp=g.runSince+(H-g.elapsed);g.elapsed=H;g.runSince=null;
       if(g.phase==='h1'){g.phase='hp';g.pauseSince=exp}
-      else{g.phase='ende';g.status='beendet';g.actualEnd=exp/60000;g.auto=false;toast(`Feld ${g.field}: ${tn(g.h,1)} ${g.gh} : ${g.ga} ${tn(g.a,1)}`)}
+      else{g.phase='ende';g.status='beendet';g.actualEnd=exp/60000;g.auto=false;toast(`${FL(g.field,': ')}${tn(g.h,1)} ${g.gh} : ${g.ga} ${tn(g.a,1)}`)}
       ch=true}
     return ch}
   return false;
@@ -656,6 +661,7 @@ function render(){
   document.getElementById('tabs').innerHTML=VIEWS.map(([k,l])=>`<a href="#${k}" class="${k===v?'on':''}">${l}</a>`).join('');
   document.getElementById('hdrInfo').textContent=`${S.meta.bewerb} · ${S.meta.runde} · ${S.meta.ort} · ${S.meta.datum}`;
   document.getElementById('simbar').innerHTML=simBar();
+  document.body.classList.toggle('one-field',!M());
   document.body.classList.toggle('present',(v==='tafel'||v==='info')&&ui.present);
   document.getElementById('main').innerHTML=({planung:vPlanung,spielplan:vSpielplan,zeitplan:vZeitplan,live:vLive,gericht:vGericht,tafel:vTafel,info:vInfo,fan:vFan,tabellen:vTabellen,druck:vDruck})[v]();
   const g2=document.getElementById('gsc');if(g2){if(keep.gx!=null)g2.scrollLeft=keep.gx;else{const nl=g2.querySelector('.g-now');if(nl)g2.scrollLeft=Math.max(0,nl.offsetLeft-160)}}
@@ -686,10 +692,10 @@ function sigPanel(){const sg=S.meta.sig,F=+S.meta.fields;
       <label class="f">Länge Schlussbuzzer<select id="sg-len" data-sig="hornLen">${[0.6,0.8,1,1.5].map(x=>`<option value="${x}" ${+sg.hornLen===x?'selected':''}>${String(x).replace('.',',')} s</option>`).join('')}</select></label>
       <label class="f">Uhr wird gelb ab<select id="sg-warn" data-sig="warnMin">${[1,2].map(x=>`<option value="${x}" ${+sg.warnMin===x?'selected':''}>${x} min Restzeit</option>`).join('')}</select></label>
     </div>
-    <div class="bar"><label class="chk"><input type="checkbox" id="sg-relay" data-sig="relay" ${sg.relay?'checked':''}>WLAN-Hupe und Leuchte (Shelly-Relais) je Feld</label>
-      ${sg.relay?Array.from({length:F},(_,i)=>`<label class="f">Feld ${i+1}<input id="sg-ip${i}" data-sigip="${i}" value="${sg.ips[i]||''}" style="width:130px"></label>`).join(''):''}</div>
-    <div class="bar"><span class="sub">Testen:</span>${Array.from({length:F},(_,i)=>`<button class="sm" data-act="sigtest" data-f="${i+1}">Feld ${i+1} · ${FIELD_NAME[i+1]}</button>`).join('')}</div>
-    <div><div class="sub" style="font-weight:600">Signalprotokoll</div>${ui.sigLog.map(l=>`<div class="row"><span>${l.t} · Feld ${l.field} · ${l.label}</span><span class="sub" style="font-size:12px">${l.sound?'Ton':'stumm'}${l.relay?` · <code>${l.relay}</code>`:''}</span></div>`).join('')||'<div class="sub">Noch keine Signale.</div>'}</div>
+    <div class="bar"><label class="chk"><input type="checkbox" id="sg-relay" data-sig="relay" ${sg.relay?'checked':''}>WLAN-Hupe und Leuchte (Shelly-Relais)${M()?' je Feld':''}</label>
+      ${sg.relay?Array.from({length:F},(_,i)=>`<label class="f">${M()?'Feld '+(i+1):'IP-Adresse'}<input id="sg-ip${i}" data-sigip="${i}" value="${sg.ips[i]||''}" style="width:130px"></label>`).join(''):''}</div>
+    <div class="bar"><span class="sub">Testen:</span>${Array.from({length:F},(_,i)=>`<button class="sm" data-act="sigtest" data-f="${i+1}">${M()?'Feld '+(i+1)+' · '+FIELD_NAME[i+1]:'Signal testen'}</button>`).join('')}</div>
+    <div><div class="sub" style="font-weight:600">Signalprotokoll</div>${ui.sigLog.map(l=>`<div class="row"><span>${l.t} · ${FL(l.field,' · ')}${l.label}</span><span class="sub" style="font-size:12px">${l.sound?'Ton':'stumm'}${l.relay?` · <code>${l.relay}</code>`:''}</span></div>`).join('')||'<div class="sub">Noch keine Signale.</div>'}</div>
     <p class="note">Ton gibt nur ein Gerät aus, auf dem „Ton aktivieren“ gedrückt wurde, am besten das Gericht-Tablet oder der Laptop an der Hallenanlage. Im fertigen Tool schickt der Hallen-Laptop bei 0:00 den Befehl ans Relais; im Mockup wird er nur protokolliert.</p>
   </div>`}
 
@@ -712,21 +718,21 @@ function vPlanung(){
     </div>
   </div>
   <div class="panel">
-    <div class="bar"><h3>Feste Pausen</h3><span class="sub">gelten auf allen Feldern, kein Spiel wird hineingelegt</span></div>
+    <div class="bar"><h3>Feste Pausen</h3><span class="sub">${M()?'gelten auf allen Feldern, ':''}kein Spiel wird hineingelegt</span></div>
     ${S.breaks.map(b=>`<div class="brk"><label class="f">Bezeichnung<input id="bl-${b.id}" data-brk="label" data-id="${b.id}" value="${b.label}"></label><label class="f">Beginn<input id="bf-${b.id}" type="time" data-brk="from" data-id="${b.id}" value="${b.from}"></label><label class="f">Dauer (min)<input id="bm-${b.id}" type="number" min="5" max="120" data-brk="min" data-id="${b.id}" value="${b.min}"></label><button class="sm" data-act="delbrk" data-id="${b.id}">Entfernen</button></div>`).join('')||'<div class="sub">Keine festen Pausen.</div>'}
     <div><button class="sm" data-act="addbrk">+ Pause hinzufügen</button></div>
   </div>
   <p class="note">Mannschaften per Drag and Drop in eine andere Gruppe ziehen oder über das Auswahlfeld verschieben. Die Reihenfolge der Gruppen bestimmt den Zeitplan.</p>
   <div class="grid">${S.groups.map((G,i)=>`
     <div class="panel">
-      <div class="bar"><h3>${G.name}</h3><span class="pill n">${G.teams.length} Teams</span><span class="pill g">Feld ${G.assigned||'–'}</span><span class="sp"></span>
+      <div class="bar"><h3>${G.name}</h3><span class="pill n">${G.teams.length} Teams</span><span class="pill g fonly">Feld ${G.assigned||'–'}</span><span class="sp"></span>
         <button class="sm" data-act="gup" data-g="${G.id}" aria-label="Gruppe nach vorne" ${i===0?'disabled':''}>↑</button>
         <button class="sm" data-act="gdown" data-g="${G.id}" aria-label="Gruppe nach hinten" ${i===S.groups.length-1?'disabled':''}>↓</button></div>
       <div class="bar">
         <label class="f">Halbzeit<input id="h-${G.id}" type="number" min="3" max="10" data-gset="half" data-g="${G.id}" value="${G.half}"></label>
         <label class="f">Halbzeitpause<input id="p-${G.id}" type="number" min="0" max="10" data-gset="pause" data-g="${G.id}" value="${G.pause}"></label>
         <label class="f">Pause nach Spiel<input id="gp-${G.id}" type="number" min="0" max="20" data-gset="gap" data-g="${G.id}" value="${G.gap}"></label>
-        <label class="f">Spielfeld<select id="gf-${G.id}" data-gfield-sel="${G.id}" ${G.locked?'disabled title="Gruppe hat schon gespielt"':''}><option value="auto" ${!G.field||G.field==='auto'?'selected':''}>Automatisch (Feld ${G.assigned||'–'})</option>${Array.from({length:+S.meta.fields},(_,i)=>`<option value="${i+1}" ${String(G.field)===String(i+1)?'selected':''}>Feld ${i+1}</option>`).join('')}</select></label>
+        <label class="f fonly">Spielfeld<select id="gf-${G.id}" data-gfield-sel="${G.id}" ${G.locked?'disabled title="Gruppe hat schon gespielt"':''}><option value="auto" ${!G.field||G.field==='auto'?'selected':''}>Automatisch (Feld ${G.assigned||'–'})</option>${Array.from({length:+S.meta.fields},(_,i)=>`<option value="${i+1}" ${String(G.field)===String(i+1)?'selected':''}>Feld ${i+1}</option>`).join('')}</select></label>
       </div>
       <div class="sub">Spiel ${2*G.half+G.pause} min (2 × ${G.half} + ${G.pause}), danach ${G.gap} min Pause</div>
       <div class="drop" data-drop="grp:${G.id}">${G.teams.map(t=>`
@@ -744,8 +750,8 @@ function vSpielplan(){
   return `<div class="page"><h1>Spielplan je Gruppe</h1>
   <div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(min(100%,440px),1fr))">${S.groups.map(G=>`
    <div class="panel"><div class="bar"><h3>${G.name}</h3><span class="pill g">2 × ${G.half} min</span></div>
-   <div class="scroll"><table><thead><tr><th>Nr.</th><th>Zeit</th><th>Feld</th><th>Begegnung</th><th class="n">Ergebnis</th></tr></thead><tbody>
-   ${S.games.filter(g=>g.gid===G.id).sort((a,b)=>a.no-b.no).map(g=>`<tr class="${g.status==='beendet'?'done':''}"><td>Spiel ${g.no}</td><td>${timeHTML(g)} ${delayPill(g)}</td><td>${g.field}</td><td>${tn(g.h)} – ${tn(g.a)}</td><td class="n">${g.status==='beendet'?resTxt(g)+(g.corr&&g.corr.length?' <span class="pill d">korrigiert</span>':''):g.phase!=='geplant'?`<span class="pill l">${g.gh} : ${g.ga} live</span>`:'–'}</td></tr>`).join('')}
+   <div class="scroll"><table><thead><tr><th>Nr.</th><th>Zeit</th><th class="fonly">Feld</th><th>Begegnung</th><th class="n">Ergebnis</th></tr></thead><tbody>
+   ${S.games.filter(g=>g.gid===G.id).sort((a,b)=>a.no-b.no).map(g=>`<tr class="${g.status==='beendet'?'done':''}"><td>Spiel ${g.no}</td><td>${timeHTML(g)} ${delayPill(g)}</td><td class="fonly">${g.field}</td><td>${tn(g.h)} – ${tn(g.a)}</td><td class="n">${g.status==='beendet'?resTxt(g)+(g.corr&&g.corr.length?' <span class="pill d">korrigiert</span>':''):g.phase!=='geplant'?`<span class="pill l">${g.gh} : ${g.ga} live</span>`:'–'}</td></tr>`).join('')}
    </tbody></table></div></div>`).join('')}</div></div>`;
 }
 
@@ -758,7 +764,7 @@ function vZeitplan(){
   let ticks='';for(let t=Math.ceil(minS/15)*15;t<=maxE;t+=15)ticks+=`<span style="left:${X(t)}px">${hm(t)}</span>`;
   const brks=S.breaks.map(b=>`<div class="g-break" style="left:${64+X(toMin(b.from))}px;width:${b.min*SC}px"><span>${b.label}</span></div>`).join('');
   const rows=[];for(let f=1;f<=F;f++){
-    rows.push(`<div class="g-row"><div class="lab">Feld ${f}</div><div class="g-track" style="width:${W}px" data-drop="field:${f}" data-min="${minS}">
+    rows.push(`<div class="g-row"><div class="lab">${M()?'Feld '+f:'Spiele'}</div><div class="g-track" style="width:${W}px" data-drop="field:${f}" data-min="${minS}">
     ${S.games.filter(g=>g.field===f).map(g=>{const d=delayOf(g);return `<div class="blk ${gcls(g.gid)} ${ui.sel===g.id?'sel':''} ${conf.has(g.id)?'conf':''} ${g.moved?'mv':''} ${g.status==='beendet'?'fin':''} ${g.phase!=='geplant'&&g.status!=='beendet'?'run':''}" style="left:${X(eff(g))}px;width:${dur(g)*SC-3}px" draggable="${!isFixed(g)}" data-drag="game:${g.id}" data-drop="game:${g.id}" data-act="sel" data-id="${g.id}" title="${grp(g.gid).name} Spiel ${g.no}: ${tn(g.h)} – ${tn(g.a)}">${d>=1&&!isFixed(g)?`<span class="dl">+${d}</span>`:''}<b>${hm(eff(g))} ${g.gid} · ${g.no}</b><span>${tn(g.h,1)} – ${tn(g.a,1)}</span></div>`}).join('')}
     </div></div>`)}
   const sg=S.games.find(g=>g.id===ui.sel);
@@ -771,20 +777,20 @@ function vZeitplan(){
   <div class="legend">${S.groups.map(G=>`<span><i class="${gcls(G.id)}"></i>${G.name}</span>`).join('')}<span><i style="border:2px solid var(--bad)"></i>Konflikt</span><span><i style="border:1px dashed var(--warn)"></i>verschoben</span><span><i style="background:var(--bad);width:3px"></i>jetzt</span>
   ${conf.size?`<span class="pill x">${conf.size} Spiele im Konflikt</span>`:'<span class="pill l">keine Konflikte</span>'}</div>
   <div class="panel scroll" id="gsc" style="padding:10px"><div class="gantt" style="width:${W+64}px">${brks}<div class="g-now" style="left:${64+X(now)}px"></div><div class="g-head" style="width:${W}px">${ticks}</div>${rows.join('')}</div></div>
-  <p class="note">Spiel auf ein anderes ziehen tauscht beide. Auf eine freie Stelle ziehen setzt Feld und Uhrzeit. Antippen öffnet die Details. Laufende und beendete Spiele bleiben fix.</p>
-  ${sg?`<div class="panel"><div class="bar"><h3>${grp(sg.gid).name} · Spiel ${sg.no}: ${tn(sg.h)} – ${tn(sg.a)}</h3><span class="sp"></span><span class="pill n">Feld ${sg.field} · Plan ${hm(sg.start)} · erwartet ${hm(eff(sg))}</span></div>
-    ${isFixed(sg)?'<div class="sub">Dieses Spiel läuft oder ist beendet und kann nicht mehr verschoben werden.</div>':`<p class="note">${grp(sg.gid).name} spielt auf Feld ${grp(sg.gid).assigned}. Ein einzelnes Spiel auf ein anderes Feld zu legen ist nur als Ausnahme gedacht.</p><div class="bar">${Array.from({length:F},(_,i)=>`<button data-act="setf" data-f="${i+1}" ${sg.field===i+1?'disabled':''}>Auf Feld ${i+1}</button>`).join('')}
-    <button data-act="shift" data-d="-5">5 min früher</button><button data-act="shift" data-d="5">5 min später</button><button data-act="toend">Ans Ende von Feld ${sg.field}</button></div>`}</div>`:''}
+  <p class="note">Spiel auf ein anderes ziehen tauscht beide. Auf eine freie Stelle ziehen setzt ${M()?'Feld und ':''}Uhrzeit. Antippen öffnet die Details. Laufende und beendete Spiele bleiben fix.</p>
+  ${sg?`<div class="panel"><div class="bar"><h3>${grp(sg.gid).name} · Spiel ${sg.no}: ${tn(sg.h)} – ${tn(sg.a)}</h3><span class="sp"></span><span class="pill n">${FL(sg.field,' · ')}Plan ${hm(sg.start)} · erwartet ${hm(eff(sg))}</span></div>
+    ${isFixed(sg)?'<div class="sub">Dieses Spiel läuft oder ist beendet und kann nicht mehr verschoben werden.</div>':`<p class="note fonly">${grp(sg.gid).name} spielt auf Feld ${grp(sg.gid).assigned}. Ein einzelnes Spiel auf ein anderes Feld zu legen ist nur als Ausnahme gedacht.</p><div class="bar">${Array.from({length:F},(_,i)=>`<button class="fonly" data-act="setf" data-f="${i+1}" ${sg.field===i+1?'disabled':''}>Auf Feld ${i+1}</button>`).join('')}
+    <button data-act="shift" data-d="-5">5 min früher</button><button data-act="shift" data-d="5">5 min später</button><button data-act="toend">Ans Ende${M()?' von Feld '+sg.field:''}</button></div>`}</div>`:''}
   </div>`;
 }
 
 function vLive(){
   const F=+S.meta.fields;let cards='';
   for(let f=1;f<=F;f++){const g=current(f);const nx=g?[g,...upcoming(f,3)].filter(x=>x.phase==='geplant'):[];const fd=nx.length?delayOf(nx[0]):0;
-    cards+=`<div class="field-card"><div class="hd"><span>Feld ${f}</span><span>${fd>=1?`<span class="pill d">+${fd} min</span> `:''}${g?`<span class="pill ${g.phase==='geplant'?'n':g.phase==='hp'?'d':'l'}">${phaseLabel(g)}</span>`:'<span class="pill g">fertig</span>'}</span></div><div class="bd">
+    cards+=`<div class="field-card"><div class="hd"><span>${M()?'Feld '+f:'Aktuelles Spiel'}</span><span>${fd>=1?`<span class="pill d">+${fd} min</span> `:''}${g?`<span class="pill ${g.phase==='geplant'?'n':g.phase==='hp'?'d':'l'}">${phaseLabel(g)}</span>`:'<span class="pill g">fertig</span>'}</span></div><div class="bd">
     ${g?`<div class="sub">${grp(g.gid).name} · Spiel ${g.no} · ${timeHTML(g)}${g.auto||S.sim.auto?' · Autopilot':''}</div>
       <div class="mini-score"><div class="t">${tn(g.h)}</div><div class="clock" data-clock="${g.id}" style="font-size:22px">${clockText(g)}</div><div class="t">${tn(g.a)}</div><div class="s">${g.gh}</div><div></div><div class="s">${g.ga}</div></div>
-      <div class="bar"><button class="p" data-act="goto" data-v="gericht" data-f="${f}">Wettkampfgericht</button><button data-act="goto" data-v="tafel" data-f="${f}">Anzeigetafel</button></div>`:'<div class="sub">Alle Spiele auf diesem Feld sind beendet.</div>'}
+      <div class="bar"><button class="p" data-act="goto" data-v="gericht" data-f="${f}">Wettkampfgericht</button><button data-act="goto" data-v="tafel" data-f="${f}">Anzeigetafel</button></div>`:'<div class="sub">Alle Spiele sind beendet.</div>'}
     <div><div class="sub" style="font-weight:600">Als nächstes</div>${upcoming(f,3).map(n=>`<div class="row"><span>${timeHTML(n)} · ${n.gid} ${n.no} · ${tn(n.h,1)} – ${tn(n.a,1)}</span>${delayPill(n)}</div>`).join('')||'<div class="sub">–</div>'}</div>
     </div></div>`}
   const done=S.games.filter(g=>g.status==='beendet').length;
@@ -803,8 +809,8 @@ function vLive(){
 function vGericht(){
   const F=+S.meta.fields;if(ui.gField>F)ui.gField=1;
   const g=current(ui.gField);
-  const tabs=`<div class="bar">${Array.from({length:F},(_,i)=>`<button class="${ui.gField===i+1?'p':''}" data-act="gf" data-f="${i+1}">Feld ${i+1}</button>`).join('')}</div>`;
-  if(!g)return `<div class="page touch"><h1>Wettkampfgericht</h1>${tabs}<div class="panel">Alle Spiele auf Feld ${ui.gField} sind beendet.</div><div class="court">${nextPanel(ui.gField,null)}${wPanel(null)}</div></div>`;
+  const tabs=`<div class="bar fonly">${Array.from({length:F},(_,i)=>`<button class="${ui.gField===i+1?'p':''}" data-act="gf" data-f="${i+1}">Feld ${i+1}</button>`).join('')}</div>`;
+  if(!g)return `<div class="page touch"><h1>Wettkampfgericht</h1>${tabs}<div class="panel">Alle Spiele${M()?' auf Feld '+ui.gField:''} sind beendet.</div><div class="court">${nextPanel(ui.gField,null)}${wPanel(null)}</div></div>`;
   const G=grp(g.gid),running=!!g.runSince,auto=g.auto||S.sim.auto;
   let main;
   if(g.phase==='hp')main=`<button class="p big" data-act="start">2. Halbzeit starten</button>`;
@@ -815,7 +821,7 @@ function vGericht(){
   const c=ui.confirm==='end'?`<div class="inline-confirm">Spiel mit ${g.gh} : ${g.ga} beenden und Ergebnis sperren? <button class="sm p" data-act="end2">Ja, beenden</button><button class="sm" data-act="cancel">Abbrechen</button></div>`:'';
   return `<div class="page touch">
   <div class="bar"><h1>Wettkampfgericht</h1><span class="sp"></span>${tabs}</div>
-  <div class="bar"><span class="sub">${G.name} · Spiel ${g.no} · Feld ${g.field} · ${timeHTML(g)} ${delayPill(g)} · 2 × ${G.half} min, Pause ${G.pause} min</span><span class="sp"></span>
+  <div class="bar"><span class="sub">${G.name} · Spiel ${g.no} · ${FL(g.field,' · ')}${timeHTML(g)} ${delayPill(g)} · 2 × ${G.half} min, Pause ${G.pause} min</span><span class="sp"></span>
     ${S.sim.auto?'<span class="pill l">Autopilot aktiv</span>':g.auto?'<button data-act="autooff">Simulation stoppen</button>':'<button data-act="autoon">Dieses Spiel simulieren</button>'}</div>
   <div class="court">
     <div class="timerbox">${flashHTML(g.field,true)}
@@ -849,16 +855,16 @@ function nextPanel(f,g){
   const list=S.games.filter(x=>x.status!=='beendet'&&x!==g&&(gf==='feld'?x.field===f:x.gid===gf)).sort((a,b)=>eff(a)-eff(b)).slice(0,8);
   const canPull=!g||g.phase==='geplant';
   return `<div class="panel"><div class="bar"><h3>Nächste Spiele</h3></div>
-   <div class="chips">${[['feld','Feld '+f],...fg.map(G=>[G.id,G.name])].map(([k,l])=>`<button class="${gf===k?'on':''}" data-act="nextg" data-g="${k}">${l}</button>`).join('')}</div>
+   <div class="chips">${[['feld',M()?'Feld '+f:'Alle'],...fg.map(G=>[G.id,G.name])].map(([k,l])=>`<button class="${gf===k?'on':''}" data-act="nextg" data-g="${k}">${l}</button>`).join('')}</div>
    ${list.length?`<div class="nx-list" role="table" aria-label="Nächste Spiele">
-     <div class="nx-row nx-head" role="row"><span role="columnheader">Zeit</span><span role="columnheader">Feld</span><span role="columnheader">Begegnung</span><span></span></div>
+     <div class="nx-row nx-head" role="row"><span role="columnheader">Zeit</span><span class="fonly" role="columnheader">Feld</span><span role="columnheader">Begegnung</span><span></span></div>
      ${list.map(x=>{const d=delayOf(x),sh=S.meta.autoShift&&d>=1;return `<div class="nx-row" role="row">
        <span class="nx-t" role="cell"><b>${hm(eff(x))}</b>${sh?`<s>${hm(x.start)}</s>`:''}</span>
-       <span class="nx-f" role="cell">F${x.field}</span>
+       <span class="nx-f fonly" role="cell">F${x.field}</span>
        <span class="nx-m" role="cell"><b>${tn(x.h,1)} – ${tn(x.a,1)}</b><small>${grp(x.gid).name} · Spiel ${x.no}${sh?` · <span class="nx-d">+${d} min</span>`:''}</small></span>
-       <span role="cell">${canPull&&x.phase==='geplant'&&x.field===f?`<button class="sm" data-act="pull" data-id="${x.id}" title="Dieses Spiel jetzt auf Feld ${f} spielen">Vorziehen</button>`:''}</span>
+       <span role="cell">${canPull&&x.phase==='geplant'&&x.field===f?`<button class="sm" data-act="pull" data-id="${x.id}" title="Dieses Spiel jetzt spielen">Vorziehen</button>`:''}</span>
      </div>`}).join('')}</div>`:'<div class="sub">Keine offenen Spiele.</div>'}
-   <p class="note">${canPull?`„Jetzt auf Feld ${f}“ zieht ein Spiel vor, etwa um mit einer anderen Gruppe zu beginnen. Der Zeitplan rückt danach automatisch nach.`:'Vorziehen geht wieder, sobald das laufende Spiel beendet ist.'}</p></div>`}
+   <p class="note">${canPull?`„Vorziehen“ zieht ein Spiel vor, etwa um mit einer anderen Gruppe zu beginnen. Der Zeitplan rückt danach automatisch nach.`:'Vorziehen geht wieder, sobald das laufende Spiel beendet ist.'}</p></div>`}
 function wPanel(g){
   const fin=S.games.filter(x=>x.status==='beendet').sort((a,b)=>(b.actualEnd??b.start)-(a.actualEnd??a.start)).slice(0,8);
   const W=+S.meta.woGoals||5;
@@ -899,19 +905,19 @@ function tableHTML(gid,cum,compact){
 function vTafel(){
   const F=+S.meta.fields;if(ui.tField>F)ui.tField=1;
   const g=current(ui.tField);
-  const ctl=`<div class="bar" style="padding-top:${ui.present?'12px':'16px'}">${ui.present?'':'<h1>Anzeigetafel</h1><span class="sp"></span>'}${Array.from({length:F},(_,i)=>`<button class="${ui.tField===i+1?'p':''}" data-act="tf" data-f="${i+1}">Feld ${i+1}</button>`).join('')}<button data-act="present">${ui.present?'Präsentation beenden':'Präsentationsmodus'}</button></div>`;
+  const ctl=`<div class="bar" style="padding-top:${ui.present?'12px':'16px'}">${ui.present?'':'<h1>Anzeigetafel</h1><span class="sp"></span>'}${Array.from({length:F},(_,i)=>`<button class="fonly ${ui.tField===i+1?'p':''}" data-act="tf" data-f="${i+1}">Feld ${i+1}</button>`).join('')}<button data-act="present">${ui.present?'Präsentation beenden':'Präsentationsmodus'}</button></div>`;
   const qr=`<div class="qrbox" style="width:130px">${qrSvg(FAN_URL,3)}<span>Ergebnisse aufs Handy</span></div>`;
-  if(!g)return ctl+`<div class="board" style="margin-top:12px"><div class="meta"><span>${S.meta.bewerb} · ${S.meta.runde}</span><span>Feld ${ui.tField}</span></div><div class="last">Alle Spiele auf diesem Feld beendet</div>${qr}</div>`;
+  if(!g)return ctl+`<div class="board" style="margin-top:12px"><div class="meta"><span>${S.meta.bewerb} · ${S.meta.runde}</span><span class="fonly">Feld ${ui.tField}</span></div><div class="last">Alle Spiele beendet</div>${qr}</div>`;
   const G=grp(g.gid),last=g.ev[g.ev.length-1];
   const pre=g.phase==='geplant'?`<div class="last">Anpfiff ${S.meta.autoShift&&delayOf(g)>0?'voraussichtlich '+hm(eff(g))+' (+'+delayOf(g)+' min)':'um '+hm(g.start)}</div>`:`<div class="last">${last?(last.t==='tor'?'Tor für '+tn(last.s==='h'?g.h:g.a):last.neutral?last.k:last.k+' · '+tn(last.s==='h'?g.h:g.a)):''}</div>`;
   return ctl+`<div class="board" style="margin-top:12px">${flashHTML(ui.tField)}
-   <div class="meta"><span>${S.meta.bewerb} · ${S.meta.runde} · ${S.meta.ort}</span><span>Feld ${g.field} · ${G.name} · Spiel ${g.no}</span></div>
+   <div class="meta"><span>${S.meta.bewerb} · ${S.meta.runde} · ${S.meta.ort}</span><span>${FL(g.field,' · ')}${G.name} · Spiel ${g.no}</span></div>
    <div class="main"><div><div class="team">${tn(g.h)}</div><div class="goals">${g.gh}</div></div>
      <div><div class="clock" data-clock="${g.id}">${clockText(g)}</div><div class="ph">${phaseLabel(g)}</div></div>
      <div><div class="team">${tn(g.a)}</div><div class="goals">${g.ga}</div></div></div>
    ${pre}
    <div class="lower"><div class="scroll"><h3>Tabelle ${G.name}</h3>${tableHTML(g.gid,false,true)}</div>
-   <div><h3>Nächste Spiele Feld ${g.field}</h3><table><tbody>${upcoming(g.field,4).map(n=>`<tr><td>${hm(eff(n))}${delayOf(n)>=1&&S.meta.autoShift?' <span style="color:var(--signal)">+'+delayOf(n)+'</span>':''}</td><td>${tn(n.h,1)} – ${tn(n.a,1)}</td></tr>`).join('')||'<tr><td>–</td></tr>'}</tbody></table></div>${qr}</div>
+   <div><h3>Nächste Spiele${M()?' Feld '+g.field:''}</h3><table><tbody>${upcoming(g.field,4).map(n=>`<tr><td>${hm(eff(n))}${delayOf(n)>=1&&S.meta.autoShift?' <span style="color:var(--signal)">+'+delayOf(n)+'</span>':''}</td><td>${tn(n.h,1)} – ${tn(n.a,1)}</td></tr>`).join('')||'<tr><td>–</td></tr>'}</tbody></table></div>${qr}</div>
   </div>`;
 }
 
@@ -927,11 +933,11 @@ function vInfo(){
     <button data-act="present">${ui.present?'Präsentation beenden':'Präsentationsmodus'}</button></div>`;
   let kick,title,body;
   if(k==='live'){
-    kick='Jetzt auf den Feldern';title=`${S.meta.runde} · ${S.meta.ort}`;
+    kick=M()?'Jetzt auf den Feldern':'Jetzt in der Halle';title=`${S.meta.runde} · ${S.meta.ort}`;
     body=`<div class="fgrid">${Array.from({length:+S.meta.fields},(_,j)=>{const f=j+1,g=current(f);
-      if(!g)return `<div class="fbox"><div class="kick">Feld ${f}</div><div class="big2">Alle Spiele beendet</div></div>`;
+      if(!g)return `<div class="fbox"><div class="kick">${M()?'Feld '+f:'Spielfeld'}</div><div class="big2">Alle Spiele beendet</div></div>`;
       const live=g.phase!=='geplant';
-      return `<div class="fbox"><div class="kick">Feld ${f} · ${grp(g.gid).name} · Spiel ${g.no}</div>
+      return `<div class="fbox"><div class="kick">${FL(f,' · ')}${grp(g.gid).name} · Spiel ${g.no}</div>
         <div class="vs3"><div>${tn(g.h)}</div><div class="sc">${live?g.gh+' : '+g.ga:'– : –'}</div><div>${tn(g.a)}</div></div>
         <div class="kick" style="text-align:center">${live?`${phaseLabel(g)} · <span class="clock" data-clock="${g.id}" style="color:var(--signal)">${clockText(g)}</span>`:`Anpfiff ${hm(eff(g))}${dly(g)}`}</div>
         <div class="nx">${upcoming(f,2).map(n=>`<div>${hm(eff(n))}${dly(n)} · ${tn(n.h,1)} – ${tn(n.a,1)} <span class="gtag">${n.gid}</span></div>`).join('')||'<div>Danach keine Spiele</div>'}</div></div>`}).join('')}</div>`;
@@ -940,8 +946,8 @@ function vInfo(){
     const nx=S.games.filter(g=>g.phase==='geplant'&&g.status!=='beendet').sort((a,b)=>eff(a)-eff(b)||a.field-b.field).slice(0,12);
     const rows=[];let lastT=-1;
     nx.forEach(g=>{S.breaks.forEach(b=>{const bs=toMin(b.from);if(bs>lastT&&bs<=eff(g))rows.push(`<tr class="brkrow"><td>${b.from}</td><td colspan="4">${b.label} · ${b.min} min</td></tr>`)});lastT=eff(g);
-      rows.push(`<tr><td>${hm(eff(g))}${dly(g)}</td><td>Feld ${g.field}</td><td>${grp(g.gid).name}</td><td>${tn(g.h)} – ${tn(g.a)}</td></tr>`)});
-    body=`<div class="scroll"><table><thead><tr><th>Zeit</th><th>Feld</th><th>Gruppe</th><th>Begegnung</th></tr></thead><tbody>${rows.join('')||'<tr><td colspan="4">Alle Spiele sind gespielt.</td></tr>'}</tbody></table></div>`;
+      rows.push(`<tr><td>${hm(eff(g))}${dly(g)}</td><td class="fonly">Feld ${g.field}</td><td>${grp(g.gid).name}</td><td>${tn(g.h)} – ${tn(g.a)}</td></tr>`)});
+    body=`<div class="scroll"><table><thead><tr><th>Zeit</th><th class="fonly">Feld</th><th>Gruppe</th><th>Begegnung</th></tr></thead><tbody>${rows.join('')||'<tr><td colspan="4">Alle Spiele sind gespielt.</td></tr>'}</tbody></table></div>`;
   }else{
     const G=grp(k);kick=`Gruppe · Spielzeit 2 × ${G.half} min`;title=G.name;
     const fin=S.games.filter(g=>g.gid===k&&g.status==='beendet').sort((a,b)=>(b.actualEnd||0)-(a.actualEnd||0)).slice(0,6);
@@ -954,14 +960,14 @@ function vInfo(){
           ${fin.map(g=>`<tr><td>Spiel ${g.no}</td><td>${tn(g.h,1)} – ${tn(g.a,1)}</td><td class="n"><b>${resTxt(g)}</b></td></tr>`).join('')||(runG.length?'':'<tr><td colspan="3">Noch keine Ergebnisse</td></tr>')}
         </tbody></table></div>
         <div><div class="kick">Nächste Spiele</div><table><tbody>
-          ${nxt.map(g=>`<tr><td>${hm(eff(g))}${dly(g)}</td><td>Feld ${g.field}</td><td>${tn(g.h,1)} – ${tn(g.a,1)}</td></tr>`).join('')||'<tr><td colspan="3">Alle Spiele gespielt</td></tr>'}
+          ${nxt.map(g=>`<tr><td>${hm(eff(g))}${dly(g)}</td><td class="fonly">Feld ${g.field}</td><td>${tn(g.h,1)} – ${tn(g.a,1)}</td></tr>`).join('')||'<tr><td colspan="3">Alle Spiele gespielt</td></tr>'}
         </tbody></table></div>
       </div></div>`;
   }
   const lastEnd=Math.max(...S.games.map(g=>(FC[g.id]||{}).fe||0)),planEnd=Math.max(...S.games.map(g=>g.start+dur(g)));
   const lbl=x=>x==='live'?'Live':x==='plan'?'Spielplan':grp(x).name;
   const fl=Array.from({length:+S.meta.fields},(_,j)=>j+1).filter(f=>ui.flash[f]&&Date.now()<ui.flash[f].until&&ui.flash[f].kind!=='start');
-  return ctl+`<div class="info" style="margin-top:12px">${fl.map(f=>`<div class="iflash fc${f}" role="status">Feld ${f} · ${ui.flash[f].label}</div>`).join('')}
+  return ctl+`<div class="info" style="margin-top:12px">${fl.map(f=>`<div class="iflash fc${f}" role="status">${FL(f,' · ')}${ui.flash[f].label}</div>`).join('')}
     <div class="ihead"><div><div class="kick">${kick}</div><h2>${title}</h2></div><div class="iclock"><span data-now-short>${hm(nowMin())}</span><span class="kick">${S.meta.bewerb}</span></div></div>
     ${body}
     <div class="foot">
@@ -980,7 +986,7 @@ function fanCard(g){
   const live=g.phase!=='geplant'&&g.status!=='beendet',fin=g.status==='beendet',G=grp(g.gid);
   const until=Math.round(eff(g)-nowMin());
   const st=fin?(g.cancelled?'<span class="pill x">gestrichen</span>':g.wo?'<span class="pill d">nicht angetreten</span>':'<span class="pill g">Endstand</span>'):live?`<span class="pill l">${phaseLabel(g)} · <span class="clock" data-clock="${g.id}">${clockText(g)}</span></span>`:until>0&&until<=60?`<span class="pill n">in ${until} min</span>`:'';
-  return `<div class="fcard ${live?'live':''}"><div class="tm"><span>${timeHTML(g)} · Feld ${g.field} · ${G.name}</span><span>${delayPill(g)} ${st}</span></div>
+  return `<div class="fcard ${live?'live':''}"><div class="tm"><span>${timeHTML(g)} · ${FL(g.field,' · ')}${G.name}</span><span>${delayPill(g)} ${st}</span></div>
    <div class="vs"><div class="t">${favBtn(g.h)} ${tn(g.h,1)}</div><div class="sc">${g.cancelled?'–':fin||live?g.gh+' : '+g.ga:'–'}</div><div class="t r">${tn(g.a,1)} ${favBtn(g.a)}</div></div></div>`;
 }
 /* Fan-App liest vom Server: ohne Internet in der Halle sieht sie den letzten abgeglichenen Stand */
@@ -991,10 +997,10 @@ function vFanInner(stale){
   const nextFav=favGames.find(g=>g.phase==='geplant'&&eff(g)-now<=20&&eff(g)-now>=0);
   let body='';
   if(tab==='meine'){
-    body=fav.length?`${nextFav?`<div class="alert">${tn(isFav(nextFav.h)?nextFav.h:nextFav.a)} spielt um ${hm(eff(nextFav))} auf Feld ${nextFav.field}${delayOf(nextFav)>=1?`, ${delayOf(nextFav)} min später als geplant`:''}.</div>`:''}
+    body=fav.length?`${nextFav?`<div class="alert">${tn(isFav(nextFav.h)?nextFav.h:nextFav.a)} spielt um ${hm(eff(nextFav))}${M()?' auf Feld '+nextFav.field:''}${delayOf(nextFav)>=1?`, ${delayOf(nextFav)} min später als geplant`:''}.</div>`:''}
       ${favGames.map(fanCard).join('')}`:`<div class="empty"><b>Noch keine Favoriten</b><span>Markiere deine Mannschaft mit dem Stern, dann siehst du hier ihre Spiele mit Verspätungen und Ergebnissen.</span><button class="p" data-act="fantab" data-t="teams">Mannschaft wählen</button></div>`;
   }else if(tab==='live'){
-    for(let f=1;f<=+S.meta.fields;f++){const g=current(f);body+=`<div class="sub" style="font-weight:600">Feld ${f}</div>`+(g?fanCard(g)+upcoming(f,1).map(fanCard).join(''):'<div class="sub">Keine Spiele mehr</div>')}
+    for(let f=1;f<=+S.meta.fields;f++){const g=current(f);body+=(M()?`<div class="sub" style="font-weight:600">Feld ${f}</div>`:'')+(g?fanCard(g)+upcoming(f,1).map(fanCard).join(''):'<div class="sub">Keine Spiele mehr</div>')}
   }else if(tab==='zeitplan'){
     body=`<div class="chips">${[['alle','Alle'],...S.groups.map(G=>[G.id,G.name])].map(([k,l])=>`<button class="${ui.fanG===k?'on':''}" data-act="fang" data-g="${k}">${l}</button>`).join('')}</div>`+
      S.games.filter(g=>ui.fanG==='alle'||g.gid===ui.fanG).sort((a,b)=>eff(a)-eff(b)).map(fanCard).join('');
@@ -1035,7 +1041,7 @@ function vFanInner(stale){
      </div>
      <div class="panel"><h3>Was die Fan-App kann</h3>
        <div class="row"><span>Favoriten markieren</span><span class="pill n">Stern</span></div>
-       <div class="row"><span>Eigene Spiele mit Uhrzeit, Feld und Verspätung</span><span class="pill n">Meine</span></div>
+       <div class="row"><span>Eigene Spiele mit Uhrzeit${M()?', Feld':''} und Verspätung</span><span class="pill n">Meine</span></div>
        <div class="row"><span>Laufende Spiele mit Spielstand und Zeit</span><span class="pill n">Live</span></div>
        <div class="row"><span>Ganzer Zeitplan, nach Gruppe filterbar</span><span class="pill n">Zeitplan</span></div>
        <div class="row"><span>Turnierbaum: Bewerb, Runden, Gruppen, Tabellen</span><span class="pill n">Turnier</span></div>
@@ -1061,8 +1067,8 @@ function sheetFoot(){return `<footer class="sh-foot"><span>Radball Turniermanage
 const box=()=>'<span class="sh-box"></span>';
 function bogen(G,filled){const games=S.games.filter(g=>g.gid===G.id).sort((a,b)=>a.no-b.no);
   return `<section class="sheet">${sheetHead('Spielbogen '+G.name,`${S.meta.ort} · ${S.meta.datum} · Spielzeit 2 × ${G.half} min · Halbzeitpause ${G.pause} min`)}
-  <table class="sh-t"><thead><tr><th>Nr.</th><th>Zeit</th><th>Feld</th><th>Mannschaft</th><th>Mannschaft</th><th class="c">Halbzeit</th><th class="c">Ende</th><th class="c">Kürzel</th></tr></thead><tbody>
-  ${games.map(g=>`<tr><td>${g.no}</td><td>${hm(g.start)}</td><td>${g.field}</td><td>${tn(g.h)}</td><td>${tn(g.a)}</td><td class="c">${box()} : ${box()}</td><td class="c">${filled&&g.status==='beendet'?`<b>${resTxt(g)}</b>`:box()+' : '+box()}</td><td class="c">${box()}</td></tr>`).join('')}</tbody></table>
+  <table class="sh-t"><thead><tr><th>Nr.</th><th>Zeit</th><th class="fonly">Feld</th><th>Mannschaft</th><th>Mannschaft</th><th class="c">Halbzeit</th><th class="c">Ende</th><th class="c">Kürzel</th></tr></thead><tbody>
+  ${games.map(g=>`<tr><td>${g.no}</td><td>${hm(g.start)}</td><td class="fonly">${g.field}</td><td>${tn(g.h)}</td><td>${tn(g.a)}</td><td class="c">${box()} : ${box()}</td><td class="c">${filled&&g.status==='beendet'?`<b>${resTxt(g)}</b>`:box()+' : '+box()}</td><td class="c">${box()}</td></tr>`).join('')}</tbody></table>
   <table class="sh-t sh-x"><thead><tr><th>Mannschaft</th>${games.map(g=>`<th>${g.no}</th>`).join('')}<th>Tore</th><th>Diff.</th><th>Pkt.</th><th>Rang</th></tr></thead><tbody>
   ${G.teams.map(t=>`<tr><td>${tn(t)}</td>${games.map(g=>`<td class="${g.h===t||g.a===t?'':'off'}"></td>`).join('')}<td></td><td></td><td></td><td></td></tr>`).join('')}</tbody></table>
   <div class="sh-notes"><b>Vorkommnisse</b><div class="sh-lines"></div></div>
@@ -1075,14 +1081,14 @@ function aushang(gids,filled){
     rows.push(`<tr><td class="t">${hm(k)}</td>${Array.from({length:F},(_,i)=>{const g=slots[k][i+1];return `<td>${g?`<div class="ac"><b>${tn(g.h,1)} – ${tn(g.a,1)}</b><small><span class="gtagp ${gcls(g.gid)}">${grp(g.gid).name}</span>Spiel ${g.no}${filled&&g.status==='beendet'?` · <b>${resTxt(g)}</b>`:''}</small></div>`:''}</td>`}).join('')}</tr>`)});
   const names=gids.map(id=>grp(id).name).join(', ');
   return `<section class="sheet">${sheetHead('Spielplan',`${S.meta.ort} · ${S.meta.datum} · ${gids.length===S.groups.length?'alle Gruppen':names}`)}
-  <table class="sh-t ag"><thead><tr><th>Zeit</th>${Array.from({length:F},(_,i)=>`<th>Feld ${i+1}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table>
+  <table class="sh-t ag"><thead><tr><th>Zeit</th>${Array.from({length:F},(_,i)=>`<th>${M()?'Feld '+(i+1):'Begegnung'}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table>
   <p class="tc-note">Zeiten laut Plan. Verschiebungen am Turniertag und Live-Ergebnisse: QR-Code scannen.</p>${sheetFoot()}</section>`}
 function teamCard(t){const G=S.groups.find(x=>x.teams.includes(t));const gs=S.games.filter(g=>g.h===t||g.a===t).sort((a,b)=>a.start-b.start);
   return `<div class="tcard"><div class="sh-head"><div><div class="sh-kick">${S.meta.bewerb} · ${S.meta.runde} · ${S.meta.ort}</div><h2>${tn(t)}</h2><div class="sh-sub">${G.name} · ${S.meta.datum} · Spielzeit 2 × ${G.half} min</div></div><div class="sh-qr">${qrSvg(FAN_URL,2)}<span>Live</span></div></div>
-  <table class="sh-t"><thead><tr><th>Zeit</th><th>Feld</th><th>Gegner</th><th class="c">Ergebnis</th></tr></thead><tbody>${gs.map(g=>{const home=g.h===t,opp=home?g.a:g.h;
+  <table class="sh-t"><thead><tr><th>Zeit</th><th class="fonly">Feld</th><th>Gegner</th><th class="c">Ergebnis</th></tr></thead><tbody>${gs.map(g=>{const home=g.h===t,opp=home?g.a:g.h;
     const res=g.status==='beendet'?(g.cancelled?'gestrichen':`<b>${home?g.gh:g.ga} : ${home?g.ga:g.gh}${g.wo?' w.o.':''}</b>`):box()+' : '+box();
-    return `<tr><td>${hm(g.start)}</td><td>${g.field}</td><td>${tn(opp)}</td><td class="c">${res}</td></tr>`}).join('')}</tbody></table>
-  <p class="tc-note">Bitte 10 Minuten vor Spielbeginn am Feld bereit sein. Aktuelle Zeiten und Verschiebungen: QR-Code scannen.</p></div>`}
+    return `<tr><td>${hm(g.start)}</td><td class="fonly">${g.field}</td><td>${tn(opp)}</td><td class="c">${res}</td></tr>`}).join('')}</tbody></table>
+  <p class="tc-note">Bitte 10 Minuten vor Spielbeginn bereit sein. Aktuelle Zeiten und Verschiebungen: QR-Code scannen.</p></div>`}
 function ergebnis(G,cum){const games=S.games.filter(g=>g.gid===G.id).sort((a,b)=>a.no-b.no),done=games.filter(g=>g.status==='beendet').length;
   return `<section class="sheet">${sheetHead('Ergebnisse '+G.name,`${S.meta.ort} · ${S.meta.datum} · ${done===games.length?'Endstand':`vorläufig, ${done} von ${games.length} Spielen`}`)}
   <h3 class="sh-h3">${cum?'Zwischenstand nach '+S.meta.runde:'Tabelle '+S.meta.runde}</h3><div>${tableHTML(G.id,cum)}</div>
@@ -1168,7 +1174,7 @@ const act={
     ['r-ort','r-datum'].forEach(k=>delete ui.draft[k]);ui.radd=false;save();render();toast('Runde angelegt')},
   nextg(d){ui.nextG=d.g;render()},
   pull(d){const x=S.games.find(y=>y.id===d.id),cg=current(ui.gField);if(!x)return;if(cg&&cg.phase!=='geplant')return toast('Erst das laufende Spiel beenden');
-    x.field=ui.gField;x.start=cg?cg.start-0.01:Math.ceil(nowMin());x.moved=true;logW(`${grp(x.gid).name} Spiel ${x.no} ${tn(x.h,1)} – ${tn(x.a,1)} auf Feld ${ui.gField} vorgezogen`);save();render();toast('Spiel vorgezogen')},
+    x.field=ui.gField;x.start=cg?cg.start-0.01:Math.ceil(nowMin());x.moved=true;logW(`${grp(x.gid).name} Spiel ${x.no} ${tn(x.h,1)} – ${tn(x.a,1)} ${M()?' auf Feld '+ui.gField:''} vorgezogen`);save();render();toast('Spiel vorgezogen')},
   wask(d){ui.wask=d.k;render()},
   wno(){ui.wask=null;render()},
   wdo(){const g=cur();if(!g)return;const gr=String(ui.draft['w-grund']||'').trim();if(!gr)return toast('Bitte einen Grund angeben');
@@ -1266,7 +1272,7 @@ function tick(){
   for(let f=1;f<=+S.meta.fields;f++){const g=current(f);if(!g)continue;
     const driver=(S.sim.auto&&S.sim.driver===TAB)||(g.auto&&g.autoBy===TAB);
     if(driver){for(let i=0;i<20;i++){const c=autoStep(g);if(!c)break;ch=true;FC=forecast();if(g.status==='beendet')break}}
-    else if(g.runSince&&remain(g)<=0){g.elapsed=grp(g.gid).half*60000;g.runSince=null;ch=true;toast(`Feld ${g.field}: ${g.phase==='h1'?'1. Halbzeit':'Spielzeit'} abgelaufen`)}
+    else if(g.runSince&&remain(g)<=0){g.elapsed=grp(g.gid).half*60000;g.runSince=null;ch=true;toast(`${FL(g.field,': ')}${g.phase==='h1'?'1. Halbzeit':'Spielzeit'} abgelaufen`)}
   }
   if(ch)save();
   if(checkSignals()&&['tafel','info','gericht','live'].includes(view())){updateClocks();safeRender();return}
