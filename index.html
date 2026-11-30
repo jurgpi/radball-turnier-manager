@@ -293,6 +293,8 @@ nav.tabs a.lock{opacity:.45}
 .ovl{padding-top:16px;display:flex;justify-content:center}
 .ovl-box{background:var(--bg);color:var(--fg);border:2px solid var(--en);border-radius:14px;max-width:440px;width:100%;padding:24px;display:flex;flex-direction:column;gap:10px;box-shadow:0 6px 24px rgba(12,30,68,.18)}
 .ovl-box .sh-kick{color:var(--en)}
+a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+a.acct{display:flex;justify-content:flex-start;color:var(--fg)}
 .acct{display:flex;align-items:center;gap:12px;text-align:left;width:100%;padding:10px 12px}
 .acct>span:nth-child(2){flex:1;min-width:0;display:flex;flex-direction:column}
 .acct small{color:var(--grau);font-weight:400;font-size:12px}
@@ -357,7 +359,7 @@ nav.tabs a.lock{opacity:.45}
 
 <div class="app">
   <header class="top">
-    <div class="brand"><b>Radball Turniermanager</b><span id="hdrInfo"></span><span class="mock">Klick-Mockup · Beispieldaten · Version 27</span><span id="userbox" class="userbox"></span></div>
+    <div class="brand"><b>Radball Turniermanager</b><span id="hdrInfo"></span><span class="mock">Klick-Mockup · Beispieldaten · Version 28</span><span id="userbox" class="userbox"></span></div>
     <div class="simbar" id="simbar"></div>
     <nav class="tabs" id="tabs"></nav>
   </header>
@@ -680,7 +682,7 @@ function load(){try{const s=localStorage.getItem(KEY);if(s){S=JSON.parse(s);if(S
     if(!S.meta.oneField){S.meta.oneField=true;S.meta.fields=1;schedule()}else if(S.groups.some(G=>!G.assigned)){schedule()}if(!S.meta.sig)S.meta.sig=sigDefaults();if(!S.meta.sig.v2){S.meta.sig.hornLen=0.8;S.meta.sig.v2=true}return}}}catch(e){}seed()}
 function saveFav(){try{localStorage.setItem(FAVKEY,JSON.stringify(fav))}catch(e){}}
 function toast(t){const el=document.getElementById('toast');el.textContent=t;el.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>el.hidden=true,2800)}
-function hashView(){let h='';try{h=location.hash.slice(1)}catch(e){}return VIEWS.some(v=>v[0]===h)?h:null}
+function hashView(){let h='';try{h=location.hash.slice(1)}catch(e){}return h==='login'||VIEWS.some(v=>v[0]===h)?h:null}
 function view(){return ui.view||hashView()||'planung'}
 function nav(v){ui.view=v;ui.confirm=null;try{history.replaceState(null,'','#'+v)}catch(e){}render();try{window.scrollTo(0,0)}catch(e){}}
 function qrSvg(text,cell){try{const q=qrcode(0,'M');q.addData(text);q.make();return q.createSvgTag(cell,0)}catch(e){return `<div style="width:100%;max-width:120px;aspect-ratio:1;display:grid;place-items:center;border:2px dashed #0C1E44;font-size:10px;color:#0C1E44">QR-Code</div>`}}
@@ -1176,16 +1178,16 @@ function gname(g){return g?`${grp(g.gid).name} Spiel ${g.no} ${tn(g.h,1)} – ${
 function audit(text){const u=me();(S.audit||(S.audit=[])).unshift({t:hms(nowMs()),d:new Date().toLocaleDateString('de-AT'),uid:u?u.id:null,who:u?u.name:'nicht angemeldet',mail:u?u.email:'',role:u?ROLES[u.role].n:'–',text:String(text).slice(0,180)});S.audit=S.audit.slice(0,400)}
 function userBox(){const u=me();
   return u?`<span class="avatar" aria-hidden="true">${initials(u.name)}</span><span class="uname">${esc(u.name)}</span><span class="pill n">${ROLES[u.role].n}</span><button class="sm" data-act="logout">Abmelden</button>`
-    :`<button class="sm p" data-act="login">Mit Google anmelden</button>`}
+    :`<a href="#login" class="btn sm p" data-act="login" role="button">Mit Google anmelden</a>`}
 function loginOverlay(){return `<div class="ovl" role="region" aria-label="Konto auswählen"><div class="ovl-box">
   <div class="sh-kick">Anmeldung mit Google</div><h2>Konto auswählen</h2><p class="sub">weiter zu Radball Turniermanager</p>
-  ${S.users.filter(u=>u.active).map(u=>`<button class="acct" data-act="loginas" data-id="${u.id}"><span class="avatar" aria-hidden="true">${initials(u.name)}</span><span><b>${esc(u.name)}</b><small>${esc(u.email)}</small></span><span class="pill g">${ROLES[u.role].n}</span></button>`).join('')}
+  ${S.users.filter(u=>u.active).map(u=>`<a href="#login" class="btn acct" data-act="loginas" data-id="${u.id}" role="button"><span class="avatar" aria-hidden="true">${initials(u.name)}</span><span><b>${esc(u.name)}</b><small>${esc(u.email)}</small></span><span class="pill g">${ROLES[u.role].n}</span></a>`).join('')}
   <p class="note">Im Mockup simuliert. Im echten Tool meldet man sich mit dem eigenen Google-Konto an. Zugang haben nur Konten, die ein Admin eingeladen hat.</p>
-  <div><button class="sm" data-act="loginclose">Abbrechen</button></div></div></div>`}
+  <div><a href="#spielplan" class="btn sm" data-act="loginclose" role="button">Abbrechen</a></div></div></div>`}
 function vLocked(v){const u=me(),need=(ACCESS[v]||[]).map(r=>ROLES[r].n).join(', ');
   return `<div class="page"><div class="panel" style="max-width:560px"><h2>${VIEWS.find(x=>x[0]===v)[1]}</h2>
     <p class="sub">Dieser Bereich ist für: <b>${need}</b>.</p>
-    ${u?`<p class="sub">Du bist als <b>${esc(u.name)}</b> (${ROLES[u.role].n}) angemeldet. Für mehr Rechte wende dich an einen Admin.</p>`:'<div><button class="p" data-act="login">Mit Google anmelden</button></div>'}
+    ${u?`<p class="sub">Du bist als <b>${esc(u.name)}</b> (${ROLES[u.role].n}) angemeldet. Für mehr Rechte wende dich an einen Admin.</p>`:'<div><a href="#login" class="btn p" data-act="login" role="button">Mit Google anmelden</a></div>'}
     <p class="note">Ohne Anmeldung sichtbar: Spielplan, Anzeigetafel, Infoscreen, Fan-App und Tabellen.</p></div></div>`}
 function lockedCorr(){return `<div class="panel"><h3>Korrekturen und Sonderfälle</h3><p class="sub">Nur für Kommissär, Turnierleitung oder Admin.</p></div>`}
 function vBenutzer(){
@@ -1435,6 +1437,7 @@ function tick(){
 }
 setInterval(tick,250);
 window.addEventListener('hashchange',()=>{const hv=hashView();if(hv&&hv!==ui.view){ui.view=hv;ui.confirm=null;render()}});
+window.addEventListener('error',e=>{try{toast('Fehler: '+(e.message||'unbekannt'))}catch(x){}});
 load();render();
 </script>
 
