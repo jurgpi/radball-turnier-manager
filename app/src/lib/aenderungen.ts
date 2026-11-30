@@ -6,6 +6,15 @@ export type Aenderung = { version: string; datum: string; titel: string; punkte:
 
 export const AENDERUNGEN: Aenderung[] = [
 	{
+		version: '0.8.1',
+		datum: '2026-11-30',
+		titel: 'Anzeigetafel ruhiger',
+		punkte: [
+			'Feldwahl, Ton-Knopf und Mauszeiger erscheinen nur, wenn die Maus bewegt wird, und verschwinden nach 3 Sekunden',
+			'Bei Verbindungsverlust bleibt die Anzeige mit rotem Punkt sichtbar'
+		]
+	},
+	{
 		version: '0.8.0',
 		datum: '2026-11-30',
 		titel: 'Versionierung',

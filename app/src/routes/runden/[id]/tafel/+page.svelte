@@ -21,7 +21,17 @@
 	onDestroy(() => {
 		live.stopp();
 		document.body.classList.remove('vollbild');
+		clearTimeout(ausblenden);
 	});
+
+	// Steuerung (Feld, Ton, Verbindung) und Mauszeiger nur zeigen, wenn jemand die Maus bewegt – sonst ist die Tafel sauber
+	let steuerungSichtbar = $state(false);
+	let ausblenden: ReturnType<typeof setTimeout> | undefined;
+	function zeigeSteuerung() {
+		steuerungSichtbar = true;
+		clearTimeout(ausblenden);
+		ausblenden = setTimeout(() => (steuerungSichtbar = false), 3000);
+	}
 
 	const stand = $derived(z.stand);
 	const f = $derived(stand?.felder.find((x) => x.feld === feld) ?? null);
@@ -38,7 +48,9 @@
 	const wer = (seite: string) => (seite === 'heim' ? spiel?.heim : spiel?.gast);
 </script>
 
-<div class="tafel">
+<svelte:window onpointermove={zeigeSteuerung} onpointerdown={zeigeSteuerung} onkeydown={zeigeSteuerung} />
+
+<div class="tafel" class:ruhig={!steuerungSichtbar}>
 	{#if band}<div class="blink fc{feld}" role="status">{band.text}</div>{/if}
 	<div class="kopf">
 		<span>{stand?.runde.bewerb ?? ''} · {stand ? `${stand.runde.nr}. Runde ${stand.runde.ort}` : ''}</span>
@@ -82,7 +94,7 @@
 	{/if}
 
 	<div class="qr"><img src="/runden/{data.rundeId}/qr.svg" alt="QR-Code zur Fan-App" /><span>Live aufs Handy</span></div>
-	<div class="steuer">
+	<div class="steuer" class:sichtbar={steuerungSichtbar || !z.verbunden}>
 		{#if mehrFelder}{#each stand?.felder ?? [] as x (x.feld)}<button class:an={feld === x.feld} onclick={() => (feld = x.feld)}>Feld {x.feld}</button>{/each}{/if}
 		<button class:an={tonAn} onclick={() => { tonAn = !tonAn; if (tonAn) tonAktivieren(); }}>{tonAn ? 'Ton an' : 'Ton aus'}</button>
 		<span class:weg={!z.verbunden} class="punkt" title={z.verbunden ? 'verbunden' : 'keine Verbindung'}></span>
@@ -114,8 +126,10 @@
 	@media (prefers-reduced-motion: reduce) { .blink { animation: none; } }
 	.qr { position: fixed; left: 12px; bottom: 12px; width: clamp(64px, 7vw, 110px); display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 11px; color: #9dbef7; }
 	.qr img { width: 100%; background: #fff; border-radius: 4px; padding: 3px; }
-	.steuer { position: fixed; right: 12px; bottom: 12px; display: flex; gap: 6px; align-items: center; opacity: 0.35; }
-	.steuer:hover, .steuer:focus-within { opacity: 1; }
+	.steuer { position: fixed; right: 12px; bottom: 14px; display: flex; gap: 6px; align-items: center; opacity: 0; pointer-events: none; transition: opacity 0.3s; }
+	.steuer.sichtbar { opacity: 1; pointer-events: auto; }
+	.tafel.ruhig { cursor: none; }
+	@media (prefers-reduced-motion: reduce) { .steuer { transition: none; } }
 	.steuer button { background: #132a5c; color: #fff; border-color: #2a3f6e; }
 	.steuer button.an { background: #f2b33d; color: #0c1e44; }
 	.punkt { width: 10px; height: 10px; border-radius: 50%; background: #7bd3a0; }
