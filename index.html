@@ -285,6 +285,18 @@ label.chk{display:flex;align-items:center;gap:6px;font-size:13.5px;font-weight:5
 /* Nur ein Spielfeld: alles Feldbezogene ausblenden */
 .one-field .fonly{display:none!important}
 .one-field .nx-row{grid-template-columns:3.6rem minmax(0,1fr) auto}
+/* Anmeldung und Benutzer */
+.userbox{margin-left:auto;display:flex;align-items:center;gap:8px;font-size:13px}
+.avatar{width:28px;height:28px;border-radius:50%;background:var(--en);color:var(--on-en);display:inline-grid;place-items:center;font-size:12px;font-weight:700;flex:none;vertical-align:middle}
+.uname{font-weight:600}
+nav.tabs a.lock{opacity:.45}
+.ovl{position:fixed;inset:0;z-index:30;background:rgba(12,30,68,.5);display:grid;place-items:center;padding:16px}
+.ovl-box{background:var(--bg);color:var(--fg);border-radius:14px;max-width:440px;width:100%;padding:24px;display:flex;flex-direction:column;gap:10px;box-shadow:0 10px 40px rgba(0,0,0,.3)}
+.ovl-box .sh-kick{color:var(--en)}
+.acct{display:flex;align-items:center;gap:12px;text-align:left;width:100%;padding:10px 12px}
+.acct>span:nth-child(2){flex:1;min-width:0;display:flex;flex-direction:column}
+.acct small{color:var(--grau);font-weight:400;font-size:12px}
+.yes{color:var(--ok);font-weight:700}.no{color:var(--grau)}
 /* Infoscreen */
 .info{background:var(--tafel);color:var(--tafel-fg);border-radius:16px;padding:clamp(16px,3vw,36px);display:flex;flex-direction:column;gap:20px;min-height:560px}
 .info h2{font-size:clamp(30px,4.5vw,56px);color:var(--tafel-fg);font-weight:800}
@@ -345,22 +357,24 @@ label.chk{display:flex;align-items:center;gap:6px;font-size:13.5px;font-weight:5
 
 <div class="app">
   <header class="top">
-    <div class="brand"><b>Radball Turniermanager</b><span id="hdrInfo"></span><span class="mock">Klick-Mockup · Beispieldaten</span></div>
+    <div class="brand"><b>Radball Turniermanager</b><span id="hdrInfo"></span><span class="mock">Klick-Mockup · Beispieldaten</span><span id="userbox" class="userbox"></span></div>
     <div class="simbar" id="simbar"></div>
     <nav class="tabs" id="tabs"></nav>
   </header>
   <main id="main"></main>
 </div>
 <div class="toast" id="toast" hidden></div>
+<div id="overlay"></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
 <script>
 const KEY='radball-mockup-v2',FAVKEY='radball-fan-fav';
 const TAB=Math.random().toString(36).slice(2);
 const FAN_URL='https://turnier.rv-sulz.at/asvoe-cup-2026';
-const VIEWS=[['planung','Planung'],['spielplan','Spielplan'],['zeitplan','Zeitplan'],['live','Turnierleitung'],['gericht','Wettkampfgericht'],['tafel','Anzeigetafel'],['info','Infoscreen'],['fan','Fan-App'],['tabellen','Tabellen'],['druck','Druck']];
+const VIEWS=[['planung','Planung'],['spielplan','Spielplan'],['zeitplan','Zeitplan'],['live','Turnierleitung'],['gericht','Wettkampfgericht'],['tafel','Anzeigetafel'],['info','Infoscreen'],['fan','Fan-App'],['tabellen','Tabellen'],['druck','Druck'],['protokoll','Protokoll'],['benutzer','Benutzer']];
 let S,FC={},dragging=null;
-const ui={sel:null,gField:1,tField:1,cum:false,druckG:null,confirm:null,present:false,fanTab:'meine',fanG:'alle',installed:false,infoStart:Date.now(),infoIdx:0,infoPaused:false,infoSec:10,flash:{},sigLog:[],soundHere:false,draft:{},wask:null,corr:null,dqask:false,nextG:null};
+const ui={sel:null,gField:1,tField:1,cum:false,druckG:null,confirm:null,present:false,fanTab:'meine',fanG:'alle',installed:false,infoStart:Date.now(),infoIdx:0,infoPaused:false,infoSec:10,flash:{},sigLog:[],soundHere:false,draft:{},wask:null,corr:null,dqask:false,nextG:null,userId:'u1',loginOpen:false,aUser:'alle'};
+try{const v=localStorage.getItem('radball-user');if(v!==null)ui.userId=v}catch(e){}
 try{ui.soundHere=localStorage.getItem('radball-sound')==='1'}catch(e){}
 let fav=[];try{fav=JSON.parse(localStorage.getItem(FAVKEY)||'[]')}catch(e){}
 
@@ -401,7 +415,7 @@ function seed(){
      rounds:[{n:'1. Runde',o:'Höchst',d:'10.10.2026',done:true},{n:'2. Runde',o:'Mosnang',d:'07.11.2026',done:true},{n:'3. Runde',o:'Dornbirn',d:'28.11.2026',on:true}],
      sim:{vAt:toMin('08:55'),realAt:Date.now(),speed:1,running:true,auto:false,driver:null,chaos:true},sync:syncDefaults(),
      groups,teams,games:[]};
-  groups.forEach(genGames);schedule();
+  S.users=usersDefault();S.audit=[];groups.forEach(genGames);schedule();
   const firsts=[...S.games].sort((a,b)=>a.start-b.start||a.field-b.field).slice(0,4);
   const sc=[[2,1],[0,3],[1,1],[4,2]],dl=[[0,1],[1,0],[2,1],[3,2]];
   firsts.forEach((g,i)=>{g.status='beendet';g.phase='ende';g.gh=sc[i][0];g.ga=sc[i][1];g.actualStart=g.start+dl[i][0];g.actualEnd=g.actualStart+dur(g)+dl[i][1]});
@@ -514,7 +528,7 @@ function delayPill(g){const d=delayOf(g);if(g.status==='beendet'||g.phase!=='gep
 function isVoid(g){return !!(g.cancelled||g.wo)}
 function disqT(t){return S.teams[t]&&S.teams[t].disq}
 function resTxt(g){return g.cancelled?'gestrichen':g.status==='beendet'?`${g.gh} : ${g.ga}${g.wo?' w.o.':''}`:''}
-function logW(text){(S.wlog||(S.wlog=[])).unshift({t:hms(nowMs()),text});S.wlog=S.wlog.slice(0,40)}
+function logW(text){(S.wlog||(S.wlog=[])).unshift({t:hms(nowMs()),text,who:(me()||{}).name||''});S.wlog=S.wlog.slice(0,40)}
 function standings(gid,cum){
   const G=grp(gid),rows={};
   G.teams.forEach(t=>{const p=cum?S.teams[t].prev:{pts:0,gf:0,ga:0};rows[t]={t,sp:0,s:0,u:0,n:0,gf:p.gf,ga:p.ga,pts:p.pts}});
@@ -652,7 +666,7 @@ function flashHTML(field,mini){const fl=ui.flash[field];if(!fl||Date.now()>fl.un
 let bc=null;try{bc=new BroadcastChannel(KEY);bc.onmessage=e=>{S=e.data;FC=forecast();safeRender()}}catch(e){}
 /* Simulierter Abgleich Turnier-Laptop ⇄ Server: mit Internet geht jede Änderung sofort raus, ohne kommt sie in die Warteschlange */
 function syncDefaults(){return{online:true,queue:0,sent:0,last:null,snap:null,offAt:null}}
-function syncTrack(){if(!S.sync)S.sync=syncDefaults();const y=S.sync;if(y.online){y.sent++;y.last=nowMs()}else y.queue++}
+function syncTrack(){if(!S.sync)S.sync=syncDefaults();if(!S.users)S.users=usersDefault();if(!S.audit)S.audit=[];const y=S.sync;if(y.online){y.sent++;y.last=nowMs()}else y.queue++}
 function syncState(){const y=S.sync||syncDefaults();return y.online?{cls:'l',txt:`Server verbunden · abgeglichen ${y.last?hms(y.last):'–'}`}:{cls:'x',txt:`Kein Internet · ${y.queue} Änderungen warten`}}
 function syncPanel(){const y=S.sync||syncDefaults(),st=syncState();
   return `<div class="panel"><div class="bar"><h3>Abgleich mit dem Server</h3><span class="pill ${st.cls}">${st.txt}</span><span class="sp"></span>
@@ -675,12 +689,14 @@ function render(){
   const v=view();
   const gs=document.getElementById('gsc'),fs=document.getElementById('fansc');
   const keep={gx:gs?gs.scrollLeft:null,fy:fs?fs.scrollTop:null};
-  document.getElementById('tabs').innerHTML=VIEWS.map(([k,l])=>`<a href="#${k}" class="${k===v?'on':''}">${l}</a>`).join('');
+  document.getElementById('tabs').innerHTML=VIEWS.map(([k,l])=>`<a href="#${k}" class="${k===v?'on':''}${can(k)?'':' lock'}" ${can(k)?'':'title="Anmeldung oder andere Rolle nötig"'}>${l}</a>`).join('');
   document.getElementById('hdrInfo').textContent=`${S.meta.bewerb} · ${S.meta.runde} · ${S.meta.ort} · ${S.meta.datum}`;
   document.getElementById('simbar').innerHTML=simBar();
+  document.getElementById('userbox').innerHTML=userBox();
+  document.getElementById('overlay').innerHTML=ui.loginOpen?loginOverlay():'';
   document.body.classList.toggle('one-field',!M());
   document.body.classList.toggle('present',(v==='tafel'||v==='info')&&ui.present);
-  document.getElementById('main').innerHTML=({planung:vPlanung,spielplan:vSpielplan,zeitplan:vZeitplan,live:vLive,gericht:vGericht,tafel:vTafel,info:vInfo,fan:vFan,tabellen:vTabellen,druck:vDruck})[v]();
+  document.getElementById('main').innerHTML=!can(v)?vLocked(v):({planung:vPlanung,spielplan:vSpielplan,zeitplan:vZeitplan,live:vLive,gericht:vGericht,tafel:vTafel,info:vInfo,fan:vFan,tabellen:vTabellen,druck:vDruck,protokoll:vProtokoll,benutzer:vBenutzer})[v]();
   const g2=document.getElementById('gsc');if(g2){if(keep.gx!=null)g2.scrollLeft=keep.gx;else{const nl=g2.querySelector('.g-now');if(nl)g2.scrollLeft=Math.max(0,nl.offsetLeft-160)}}
   const f2=document.getElementById('fansc');if(f2&&keep.fy!=null)f2.scrollTop=keep.fy;
   updateClocks();
@@ -828,7 +844,7 @@ function vGericht(){
   const F=+S.meta.fields;if(ui.gField>F)ui.gField=1;
   const g=current(ui.gField);
   const tabs=`<div class="bar fonly">${Array.from({length:F},(_,i)=>`<button class="${ui.gField===i+1?'p':''}" data-act="gf" data-f="${i+1}">Feld ${i+1}</button>`).join('')}</div>`;
-  if(!g)return `<div class="page touch"><h1>Wettkampfgericht</h1>${tabs}<div class="panel">Alle Spiele${M()?' auf Feld '+ui.gField:''} sind beendet.</div><div class="court">${nextPanel(ui.gField,null)}${wPanel(null)}</div></div>`;
+  if(!g)return `<div class="page touch"><h1>Wettkampfgericht</h1>${tabs}<div class="panel">Alle Spiele${M()?' auf Feld '+ui.gField:''} sind beendet.</div><div class="court">${nextPanel(ui.gField,null)}${canCorr()?wPanel(null):lockedCorr()}</div></div>`;
   const G=grp(g.gid),running=!!g.runSince,auto=g.auto||S.sim.auto;
   let main;
   if(g.phase==='hp')main=`<button class="p big" data-act="start">2. Halbzeit starten</button>`;
@@ -861,7 +877,7 @@ function vGericht(){
       <div class="bar"><label class="f">Zeitnehmer (Kürzel)<input id="zn-${g.id}" data-gfield="zn" value="${g.zn}" style="width:110px"></label><label class="f">Kommissär (Kürzel)<input id="ko-${g.id}" data-gfield="ko" value="${g.ko}" style="width:110px"></label></div>
     </div>
   </div>
-  <div class="court">${nextPanel(g.field,g)}${wPanel(g)}</div>
+  <div class="court">${nextPanel(g.field,g)}${canCorr()?wPanel(g):lockedCorr()}</div>
   </div>`;
 }
 
@@ -913,7 +929,7 @@ function wPanel(g){
     ${dqs.map(t=>`<div class="row" style="align-items:center"><span>${tn(t)} <span class="pill x">disq.</span> ${esc(S.teams[t].disq.gr)}</span><button class="sm" data-act="dqlift" data-t="${t}">Aufheben</button></div>`).join('')}
    </div>
    <div class="bar"><label class="f">Wertung bei Nichtantreten<select id="w-score" data-wo="1">${[3,5,10].map(n=>`<option value="${n}" ${W===n?'selected':''}>${n} : 0</option>`).join('')}</select></label><span class="sub">laut gültigem Reglement einstellen</span></div>
-   <div><div class="sub" style="font-weight:600">Protokoll der Wettkampfleitung</div>${(S.wlog||[]).map(l=>`<div class="row"><span>${l.t}</span><span style="text-align:right">${esc(l.text)}</span></div>`).join('')||'<div class="sub">Noch keine Einträge.</div>'}</div>
+   <div><div class="sub" style="font-weight:600">Protokoll der Wettkampfleitung</div>${(S.wlog||[]).map(l=>`<div class="row"><span>${l.t}${l.who?' · '+esc(l.who):''}</span><span style="text-align:right">${esc(l.text)}</span></div>`).join('')||'<div class="sub">Noch keine Einträge.</div>'}</div>
   </div>`}
 
 function tableHTML(gid,cum,compact){
@@ -1137,6 +1153,71 @@ function vDruck(){
   <div class="sheets">${sheets}</div></div>`;
 }
 
+/* ---------- Rollen, Anmeldung (im Mockup simuliert: Google), Benutzerverwaltung, Änderungsprotokoll ---------- */
+const ROLES={
+  admin:{n:'Admin',d:'Alles, auch Benutzerverwaltung'},
+  leitung:{n:'Turnierleitung',d:'Planung, Zeitplan, Turnierablauf, Korrekturen, Druck'},
+  kommissaer:{n:'Kommissär',d:'Wettkampfgericht mit Korrekturen, Nichtantreten, Disqualifikation; Druck'},
+  gericht:{n:'Wettkampfgericht',d:'Uhr, Tore und Strafen am Tisch'}};
+const ACCESS={planung:['admin','leitung'],zeitplan:['admin','leitung'],live:['admin','leitung'],gericht:['admin','leitung','kommissaer','gericht'],druck:['admin','leitung','kommissaer'],protokoll:['admin','leitung','kommissaer'],benutzer:['admin']};
+function usersDefault(){return[
+  {id:'u1',name:'Vereinsadmin',email:'admin@rv-sulz.beispiel',role:'admin',active:true,last:null},
+  {id:'u2',name:'Turnierleitung',email:'turnierleitung@rv-sulz.beispiel',role:'leitung',active:true,last:null},
+  {id:'u3',name:'Kommissär',email:'kommissaer@rv-sulz.beispiel',role:'kommissaer',active:true,last:null},
+  {id:'u4',name:'Wettkampfgericht Tisch 1',email:'gericht1@rv-sulz.beispiel',role:'gericht',active:true,last:null}]}
+function me(){return (S.users||[]).find(u=>u.id===ui.userId&&u.active)||null}
+function can(v){const a=ACCESS[v];if(!a)return true;const u=me();return !!u&&a.includes(u.role)}
+function canCorr(){const u=me();return !!u&&['admin','leitung','kommissaer'].includes(u.role)}
+function initials(n){return String(n).split(/\s+/).filter(Boolean).slice(0,2).map(w=>w[0].toUpperCase()).join('')}
+function gname(g){return g?`${grp(g.gid).name} Spiel ${g.no} ${tn(g.h,1)} – ${tn(g.a,1)}`:''}
+function audit(text){const u=me();(S.audit||(S.audit=[])).unshift({t:hms(nowMs()),d:new Date().toLocaleDateString('de-AT'),uid:u?u.id:null,who:u?u.name:'nicht angemeldet',mail:u?u.email:'',role:u?ROLES[u.role].n:'–',text:String(text).slice(0,180)});S.audit=S.audit.slice(0,400)}
+function userBox(){const u=me();
+  return u?`<span class="avatar" aria-hidden="true">${initials(u.name)}</span><span class="uname">${esc(u.name)}</span><span class="pill n">${ROLES[u.role].n}</span><button class="sm" data-act="logout">Abmelden</button>`
+    :`<button class="sm p" data-act="login">Mit Google anmelden</button>`}
+function loginOverlay(){return `<div class="ovl" role="dialog" aria-modal="true" aria-label="Konto auswählen"><div class="ovl-box">
+  <div class="sh-kick">Anmeldung mit Google</div><h2>Konto auswählen</h2><p class="sub">weiter zu Radball Turniermanager</p>
+  ${S.users.filter(u=>u.active).map(u=>`<button class="acct" data-act="loginas" data-id="${u.id}"><span class="avatar" aria-hidden="true">${initials(u.name)}</span><span><b>${esc(u.name)}</b><small>${esc(u.email)}</small></span><span class="pill g">${ROLES[u.role].n}</span></button>`).join('')}
+  <p class="note">Im Mockup simuliert. Im echten Tool meldet man sich mit dem eigenen Google-Konto an. Zugang haben nur Konten, die ein Admin eingeladen hat.</p>
+  <div><button class="sm" data-act="loginclose">Abbrechen</button></div></div></div>`}
+function vLocked(v){const u=me(),need=(ACCESS[v]||[]).map(r=>ROLES[r].n).join(', ');
+  return `<div class="page"><div class="panel" style="max-width:560px"><h2>${VIEWS.find(x=>x[0]===v)[1]}</h2>
+    <p class="sub">Dieser Bereich ist für: <b>${need}</b>.</p>
+    ${u?`<p class="sub">Du bist als <b>${esc(u.name)}</b> (${ROLES[u.role].n}) angemeldet. Für mehr Rechte wende dich an einen Admin.</p>`:'<div><button class="p" data-act="login">Mit Google anmelden</button></div>'}
+    <p class="note">Ohne Anmeldung sichtbar: Spielplan, Anzeigetafel, Infoscreen, Fan-App und Tabellen.</p></div></div>`}
+function lockedCorr(){return `<div class="panel"><h3>Korrekturen und Sonderfälle</h3><p class="sub">Nur für Kommissär, Turnierleitung oder Admin.</p></div>`}
+function vBenutzer(){
+  const areas=[['Planung, Zeitplan, Turnierleitung','planung'],['Wettkampfgericht: Uhr, Tore, Strafen','gericht'],['Korrekturen, Nichtantreten, Disqualifikation','corr'],['Druck','druck'],['Änderungsprotokoll','protokoll'],['Benutzerverwaltung','benutzer'],['Spielplan, Tafel, Infoscreen, Fan-App, Tabellen','public']];
+  const has=(r,a)=>a==='public'?true:a==='corr'?['admin','leitung','kommissaer'].includes(r):ACCESS[a].includes(r);
+  return `<div class="page"><div class="bar"><h1>Benutzer und Rollen</h1></div>
+  <div class="panel"><div class="bar"><h3>Benutzer</h3><span class="sp"></span><span class="pill g">Anmeldung über Google</span></div>
+   <div class="scroll"><table><thead><tr><th>Name</th><th>Google-Konto</th><th>Rolle</th><th>Aktiv</th><th>Zuletzt angemeldet</th></tr></thead><tbody>
+   ${S.users.map(u=>`<tr><td><span class="avatar" aria-hidden="true">${initials(u.name)}</span> ${esc(u.name)}${u.id===ui.userId?' <span class="pill n">du</span>':''}</td><td>${esc(u.email)}</td>
+     <td><select id="ur-${u.id}" data-urole="${u.id}" aria-label="Rolle von ${esc(u.name)}">${Object.entries(ROLES).map(([k,r])=>`<option value="${k}" ${u.role===k?'selected':''}>${r.n}</option>`).join('')}</select></td>
+     <td><input type="checkbox" id="ua-${u.id}" data-uactive="${u.id}" ${u.active?'checked':''} aria-label="${esc(u.name)} aktiv"></td>
+     <td>${u.last?esc(u.last):u.invited?'<span class="pill d">eingeladen</span>':'–'}</td></tr>`).join('')}
+   </tbody></table></div>
+   <div class="bar" style="align-items:end">
+     <label class="f">Name<input id="u-name" data-draft="1" value="${esc(draftV('u-name',''))}" placeholder="z. B. Zeitnehmer Feld 2"></label>
+     <label class="f">Google-Konto (E-Mail)<input id="u-mail" type="email" data-draft="1" value="${esc(draftV('u-mail',''))}" placeholder="name@gmail.com"></label>
+     <label class="f">Rolle<select id="u-role" data-draft="1">${Object.entries(ROLES).map(([k,r])=>`<option value="${k}" ${draftV('u-role','gericht')===k?'selected':''}>${r.n}</option>`).join('')}</select></label>
+     <button class="p" data-act="uinvite">Einladen</button></div>
+   <p class="note">Eingeladene melden sich mit ihrem Google-Konto an. Das Tool speichert nur Name, E-Mail und Google-ID, kein Passwort. Mindestens ein aktiver Admin bleibt immer.</p>
+  </div>
+  <div class="panel"><h3>Was darf welche Rolle?</h3><div class="scroll"><table><thead><tr><th>Bereich</th>${Object.values(ROLES).map(r=>`<th class="c">${r.n}</th>`).join('')}<th class="c">Ohne Anmeldung</th></tr></thead><tbody>
+   ${areas.map(([l,a])=>`<tr><td>${l}</td>${Object.keys(ROLES).map(r=>`<td class="c">${has(r,a)?'<span class="yes">ja</span>':'<span class="no">–</span>'}</td>`).join('')}<td class="c">${a==='public'?'<span class="yes">ja</span>':'<span class="no">–</span>'}</td></tr>`).join('')}
+   </tbody></table></div></div></div>`}
+function vProtokoll(){
+  const fu=ui.aUser||'alle',q=String(ui.draft['a-q']||'').toLowerCase();
+  const rows=(S.audit||[]).filter(a=>(fu==='alle'||a.uid===fu)&&(!q||a.text.toLowerCase().includes(q)));
+  return `<div class="page"><div class="bar"><h1>Änderungsprotokoll</h1><span class="pill n">${rows.length} Einträge</span></div>
+  <div class="panel"><div class="bar" style="align-items:end">
+    <label class="f">Person<select id="a-user" data-auser="1"><option value="alle">Alle</option>${S.users.map(u=>`<option value="${u.id}" ${fu===u.id?'selected':''}>${esc(u.name)}</option>`).join('')}</select></label>
+    <label class="f">Suche<input id="a-q" data-draft="1" data-asearch="1" value="${esc(draftV('a-q',''))}" placeholder="z. B. Tor, Korrektur, Rolle"></label></div>
+   <div class="scroll"><table><thead><tr><th>Zeit</th><th>Person</th><th>Rolle</th><th>Aktion</th></tr></thead><tbody>
+   ${rows.slice(0,150).map(a=>`<tr><td><span class="clock">${a.t}</span><br><small class="sub">${a.d}</small></td><td>${esc(a.who)}<br><small class="sub">${esc(a.mail)}</small></td><td>${a.role}</td><td style="white-space:normal">${esc(a.text)}</td></tr>`).join('')||'<tr><td colspan="4">Noch keine Einträge. Jede Eingabe und Änderung wird hier mit Person und Uhrzeit festgehalten.</td></tr>'}
+   </tbody></table></div>
+   <p class="note">Im echten Tool wird das Protokoll auf dem Server nur ergänzt, nie geändert oder gelöscht. Auch Korrekturen erzeugen neue Einträge. Zeit = Turnieruhr.</p></div></div>`}
+
 /* ---------- Aktionen ---------- */
 function cur(){return current(ui.gField)}
 const act={
@@ -1190,6 +1271,15 @@ const act={
   raddsave(){const o=String(ui.draft['r-ort']||'').trim(),d=String(ui.draft['r-datum']||'').trim();if(!o||!d)return toast('Bitte Spielort und Datum angeben');
     const [y,m,t]=d.split('-');S.rounds.push({n:(S.rounds.length+1)+'. Runde',o,d:t&&m&&y?t+'.'+m+'.'+y:d});
     ['r-ort','r-datum'].forEach(k=>delete ui.draft[k]);ui.radd=false;save();render();toast('Runde angelegt')},
+  login(){ui.loginOpen=true;render()},
+  loginclose(){ui.loginOpen=false;render()},
+  loginas(d){const u=S.users.find(x=>x.id===d.id);if(!u)return;ui.userId=u.id;try{localStorage.setItem('radball-user',u.id)}catch(e){}u.last=new Date().toLocaleString('de-AT');u.invited=false;ui.loginOpen=false;audit('Angemeldet über Google');save();render();toast('Angemeldet als '+u.name)},
+  logout(){audit('Abgemeldet');ui.userId='';try{localStorage.setItem('radball-user','')}catch(e){}save();render();toast('Abgemeldet')},
+  uinvite(){const n=String(ui.draft['u-name']||'').trim(),m=String(ui.draft['u-mail']||'').trim().toLowerCase(),r=ui.draft['u-role']||'gericht';
+    if(!n||!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(m))return toast('Bitte Name und gültige E-Mail angeben');
+    if(S.users.some(u=>u.email===m))return toast('Dieses Konto ist schon eingetragen');
+    S.users.push({id:'u'+Date.now(),name:n,email:m,role:r,active:true,last:null,invited:true});
+    audit('Benutzer eingeladen: '+n+' ('+m+') als '+ROLES[r].n);['u-name','u-mail'].forEach(k=>delete ui.draft[k]);save();render();toast('Eingeladen (im Mockup ohne E-Mail)')},
   nextg(d){ui.nextG=d.g;render()},
   pull(d){const x=S.games.find(y=>y.id===d.id),cg=current(ui.gField);if(!x)return;if(cg&&cg.phase!=='geplant')return toast('Erst das laufende Spiel beenden');
     x.field=ui.gField;x.start=cg?cg.start-0.01:Math.ceil(nowMin());x.moved=true;logW(`${grp(x.gid).name} Spiel ${x.no} ${tn(x.h,1)} – ${tn(x.a,1)} ${M()?' auf Feld '+ui.gField:''} vorgezogen`);save();render();toast('Spiel vorgezogen')},
@@ -1260,9 +1350,46 @@ document.addEventListener('change',e=>{
 });
 document.addEventListener('change',e=>{const t=e.target;if(t.dataset.dv){ui.dv=t.value;render();return}if(t.dataset.dg){ui.dg=t.value;render();return}if(t.dataset.dopt){ui[t.dataset.dopt]=t.checked;render();return}if(t.dataset.draft)ui.draft[t.id]=t.value;if(t.dataset.wo){S.meta.woGoals=+t.value;save();render()}});
 document.addEventListener('input',e=>{const t=e.target;if(t.dataset.draft){ui.draft[t.id]=t.value;return}if(t.dataset.gfield){const g=cur();if(g){g[t.dataset.gfield]=t.value;save()}}});
+const AUD={
+  start:()=>'Uhr gestartet: '+gname(cur()),stop:()=>'Uhr gestoppt bei '+clockText(cur())+': '+gname(cur()),
+  adj:d=>'Uhr korrigiert ('+(+d.d<0?'+':'−')+'10 s): '+gname(cur()),half:()=>'Halbzeit: '+gname(cur()),
+  end2:()=>{const g=cur();return 'Spiel beendet '+g.gh+' : '+g.ga+': '+gname(g)},
+  goal:d=>{const g=cur();return 'Tor für '+tn(d.s==='h'?g.h:g.a)+': '+gname(g)},
+  ungoal:d=>{const g=cur();return 'Tor abgezogen bei '+tn(d.s==='h'?g.h:g.a)+': '+gname(g)},
+  pen:d=>{const g=cur();return d.k+' für '+tn(d.s==='h'?g.h:g.a)+': '+gname(g)},
+  undo:()=>'Letzte Eingabe rückgängig: '+gname(cur()),horn:()=>'Hupe von Hand',
+  wdo:()=>'#wlog',corrsave:()=>'#wlog',corrlift:()=>'#wlog',dqdo:()=>'#wlog',dqlift:()=>'#wlog',pull:()=>'#wlog',
+  regen:()=>'Zeitplan neu berechnet',applydelay:()=>'Verzug in den Plan übernommen',
+  setf:d=>'Spiel auf Feld '+d.f+' gelegt: '+gname(S.games.find(x=>x.id===ui.sel)),
+  shift:d=>'Spiel '+(+d.d>0?'5 min später':'5 min früher')+': '+gname(S.games.find(x=>x.id===ui.sel)),
+  toend:()=>'Spiel ans Ende verschoben: '+gname(S.games.find(x=>x.id===ui.sel)),
+  gup:d=>'Reihenfolge: '+grp(d.g).name+' nach vorne',gdown:d=>'Reihenfolge: '+grp(d.g).name+' nach hinten',
+  addbrk:()=>'Feste Pause hinzugefügt',delbrk:d=>'Feste Pause entfernt: '+((S.breaks.find(b=>b.id===d.id)||{}).label||''),
+  rdeldo:()=>{const r=S.rounds[ui.rdel];return r?'Runde gelöscht: '+r.n+' '+r.o:''},
+  raddsave:()=>'Runde angelegt: '+(ui.draft['r-ort']||'')+' '+(ui.draft['r-datum']||''),
+  reset:()=>'Demo zurückgesetzt',autoon:()=>'Simulation gestartet: '+gname(cur()),net:()=>S.sync&&S.sync.online?'Internet-Ausfall simuliert':'Internet wieder verbunden'};
+const snapS=()=>JSON.stringify([S.games,S.groups,S.meta,S.breaks,S.rounds,S.teams,S.users,S.wlog,S.sync&&S.sync.online]);
+Object.keys(AUD).forEach(k=>{const fn=act[k];if(!fn)return;act[k]=(d,el)=>{let desc='';try{desc=AUD[k](d||{})}catch(e){}const b=snapS();fn(d,el);
+  if(snapS()!==b){const txt=desc==='#wlog'?((S.wlog&&S.wlog[0]&&S.wlog[0].text)||k):desc;if(txt){audit(txt);save()}}}});
+/* Einstellungen protokollieren (nach den anderen Änderungs-Handlern) */
+document.addEventListener('change',e=>{const t=e.target;
+  if(t.dataset.auser){ui.aUser=t.value;render();return}
+  if(t.dataset.asearch){ui.draft['a-q']=t.value;render();return}
+  if(t.dataset.urole){const u=S.users.find(x=>x.id===t.dataset.urole),old=u.role;
+    if(old==='admin'&&t.value!=='admin'&&S.users.filter(x=>x.role==='admin'&&x.active).length<=1){toast('Mindestens ein aktiver Admin muss bleiben');render();return}
+    u.role=t.value;audit('Rolle geändert: '+u.name+' '+ROLES[old].n+' → '+ROLES[u.role].n);save();render();return}
+  if(t.dataset.uactive){const u=S.users.find(x=>x.id===t.dataset.uactive);
+    if(!t.checked&&u.role==='admin'&&S.users.filter(x=>x.role==='admin'&&x.active).length<=1){toast('Mindestens ein aktiver Admin muss bleiben');render();return}
+    u.active=t.checked;audit(u.name+(t.checked?' aktiviert':' deaktiviert'));save();render();return}
+  if(t.closest('#simbar')||t.dataset.draft)return;
+  if(!['meta','gset','gfieldSel','gcycle','brk','wo','sig','sigip','gfield'].some(k=>t.dataset[k]!=null))return;
+  const lab=t.closest('label');const name=lab?[...lab.childNodes].filter(n=>n.nodeType===3).map(n=>n.textContent).join(' ').replace(/\s+/g,' ').trim():t.id;
+  const gid=t.dataset.g||t.dataset.gfieldSel||t.dataset.gcycle,ctx=gid&&grp(gid)?grp(gid).name+': ':(t.dataset.gfield?gname(cur())+': ':'');
+  const val=t.type==='checkbox'?(t.checked?'an':'aus'):t.tagName==='SELECT'?t.options[t.selectedIndex].text:String(t.value).slice(0,60);
+  audit(ctx+(name||'Einstellung')+' → '+val);save()});
 function moveTeam(tid,to){
   const from=S.groups.find(g=>g.teams.includes(tid));if(!from||from.id===to)return;
-  from.teams=from.teams.filter(x=>x!==tid);grp(to).teams.push(tid);
+  from.teams=from.teams.filter(x=>x!==tid);grp(to).teams.push(tid);audit(`${tn(tid)} wechselt von ${from.name} zu ${grp(to).name}`);
   [from,grp(to)].forEach(G=>{const keep=S.games.filter(g=>g.gid===G.id&&isFixed(g));genGames(G);S.games=S.games.filter(g=>g.gid!==G.id||!keep.some(k=>k.no===g.no));keep.forEach(k=>S.games.push(k))});
   schedule();save();render();toast(`${tn(tid)} wechselt zu ${grp(to).name}. Spielpläne beider Gruppen neu erzeugt.`);
 }
@@ -1275,8 +1402,8 @@ document.addEventListener('drop',e=>{
   if(k==='team'&&zk==='grp')moveTeam(id,zid);
   else if(k==='game'){
     const g=S.games.find(x=>x.id===id);
-    if(zk==='game'&&zid!==id){const o=S.games.find(x=>x.id===zid);if(isFixed(o))return toast('Laufende und beendete Spiele bleiben fix');[g.field,o.field]=[o.field,g.field];[g.start,o.start]=[o.start,g.start];g.moved=o.moved=true;save();render();toast('Spiele getauscht')}
-    else if(zk==='field'){const r=z.getBoundingClientRect();g.field=+zid;g.start=Math.round(+z.dataset.min+(e.clientX-r.left)/SC);g.moved=true;save();render()}
+    if(zk==='game'&&zid!==id){const o=S.games.find(x=>x.id===zid);if(isFixed(o))return toast('Laufende und beendete Spiele bleiben fix');[g.field,o.field]=[o.field,g.field];[g.start,o.start]=[o.start,g.start];g.moved=o.moved=true;audit('Spiele im Zeitplan getauscht: '+gname(g)+' ⇄ '+gname(o));save();render();toast('Spiele getauscht')}
+    else if(zk==='field'){const r=z.getBoundingClientRect();g.field=+zid;g.start=Math.round(+z.dataset.min+(e.clientX-r.left)/SC);g.moved=true;audit('Spiel im Zeitplan verschoben auf '+hm(g.start)+': '+gname(g));save();render()}
   }
 });
 

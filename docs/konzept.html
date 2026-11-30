@@ -235,12 +235,15 @@ footer{font-size:13px;color:var(--grau);border-top:1px solid var(--line);padding
     <table>
       <thead><tr><th>Rolle</th><th>Darf</th><th>Zugang</th></tr></thead>
       <tbody>
-        <tr><td>Turnierleiter</td><td>alles planen, ändern, Gruppen wechseln, verschieben</td><td>Login</td></tr>
-        <tr><td>Wettkampfgericht</td><td>Timer, Tore, Strafen auf seinem Feld</td><td>PIN je Turniertag</td></tr>
-        <tr><td>Publikum / Anzeige</td><td>nur lesen</td><td>offen</td></tr>
+        <tr><td>Admin</td><td>alles, auch Benutzer einladen und Rollen vergeben</td><td>Google-Konto</td></tr>
+        <tr><td>Turnierleitung</td><td>planen, Zeitplan, Turnierablauf, Korrekturen, Druck</td><td>Google-Konto</td></tr>
+        <tr><td>Kommissär</td><td>Wettkampfgericht mit Korrekturen, Nichtantreten, Disqualifikation; Druck</td><td>Google-Konto</td></tr>
+        <tr><td>Wettkampfgericht</td><td>Uhr, Tore, Strafen am Tisch</td><td>Google-Konto</td></tr>
+        <tr><td>Publikum / Anzeige</td><td>Spielplan, Tafel, Infoscreen, Fan-App, Tabellen lesen</td><td>offen</td></tr>
       </tbody>
     </table>
   </div>
+  <p class="note">Anmeldung über Google (OpenID Connect): Ein Admin lädt Personen per E-Mail ein und vergibt die Rolle; gespeichert werden nur Name, E-Mail und Google-ID, kein Passwort. Jede Eingabe und Änderung landet mit Person, Rolle und Uhrzeit im Änderungsprotokoll. Das Protokoll wird nur ergänzt, nie geändert oder gelöscht.</p>
 </section>
 
 <section>
