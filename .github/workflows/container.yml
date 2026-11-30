@@ -1,0 +1,35 @@
+# Baut nach jedem Push auf main das Container-Image der App und legt es in der
+# GitHub Container Registry ab (ghcr.io/jurgpi/radball-turnier-manager). Azure holt es von dort.
+name: Container bauen
+
+on:
+  push:
+    branches: [main]
+    paths: ['app/**', '.github/workflows/container.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: ./app
+          push: true
+          tags: |
+            ghcr.io/${{ github.repository }}:latest
+            ghcr.io/${{ github.repository }}:${{ github.sha }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.title=Radball Turniermanager
