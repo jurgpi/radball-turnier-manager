@@ -4,6 +4,7 @@
 	import { uhrzeit } from '#lib/domain/zeitplan.ts';
 	import { liveVerbindung, sendeAktion } from '#lib/client/live.svelte.ts';
 	import { signalTon, tonAktivieren, tonBereit } from '#lib/client/buzzer.ts';
+	import { darf } from '#lib/rollen.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -12,6 +13,8 @@
 	let fehler = $state('');
 	let bestaetigeEnde = $state(false);
 	let beschaeftigt = $state(false);
+	let sonderfall = $state<null | 'streichen' | 'heim' | 'gast'>(null);
+	const darfKorrigieren = $derived(darf(data.benutzer?.rolle, 'ergebnisse'));
 
 	try {
 		tonAn = localStorage.getItem('radball-ton') === '1';
@@ -165,12 +168,37 @@
 						{/each}
 					</div>
 				{:else}<p class="sub">Keine weiteren Spiele.</p>{/if}
+				{#if darfKorrigieren}
+					<h3>Sonderfall</h3>
+					{#if sonderfall}
+						<div class="bestaetigen">
+							{#if sonderfall === 'streichen'}
+								{spiel.status === 'laeuft' ? 'Spiel abbrechen und streichen?' : 'Spiel streichen?'} Es zählt dann nicht für die Tabelle.
+							{:else}
+								{sonderfall === 'heim' ? spiel.heim : spiel.gast} nicht angetreten? Der Gegner gewinnt laut Wertung der Runde.
+							{/if}
+							<button class="p" onclick={() => { const s = sonderfall; sonderfall = null; los(s === 'streichen' ? { art: 'streichen' } : { art: 'nichtAngetreten', seite: s }); }}>Ja</button>
+							<button onclick={() => (sonderfall = null)}>Abbrechen</button>
+						</div>
+					{:else}
+						<div class="sonder">
+							{#if spiel.phase === 'geplant'}
+								<button class="sm" onclick={() => (sonderfall = 'heim')}>{spiel.heimKurz} nicht angetreten</button>
+								<button class="sm" onclick={() => (sonderfall = 'gast')}>{spiel.gastKurz} nicht angetreten</button>
+							{/if}
+							<button class="sm danger" onclick={() => (sonderfall = 'streichen')}>{spiel.phase === 'geplant' ? 'Spiel streichen' : 'Abbrechen und streichen'}</button>
+						</div>
+						<p class="sub">Aufheben und Disqualifikation: im <a href="/runden/{data.rundeId}/spielplan">Spielplan</a>.</p>
+					{/if}
+				{/if}
 			</div>
 		</div>
 	{/if}
 </div>
 
 <style>
+	.sonder { display: flex; flex-wrap: wrap; gap: 6px; }
+	.sonder button { min-height: 40px; }
 	.naechste { display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; gap: 6px 12px; align-items: center; font-size: 14px; }
 	.naechste > span { padding-block: 3px; }
 	.kopfz { font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--grau); }

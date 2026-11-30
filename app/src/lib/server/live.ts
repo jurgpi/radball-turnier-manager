@@ -1,7 +1,7 @@
 // Live-Kanal: verteilt Änderungen einer Runde an alle offenen Geräte (Gericht, Anzeigetafel, später Infoscreen/Fan-App).
 // Ein Server-Prozess (eine Container-Instanz bzw. der Hallen-Laptop) – daher genügt ein Ereignis-Bus im Speicher.
 import { EventEmitter } from 'node:events';
-import { tabelle } from '#lib/domain/tabelle.ts';
+import { tabelle, type Disqualifikation } from '#lib/domain/tabelle.ts';
 import { getDb, schema as t } from './db/index.ts';
 import { ladeRunde } from './turnier.ts';
 import { prognose } from './ablauf.ts';
@@ -71,9 +71,10 @@ export async function liveStand(rundeId: number) {
 			const namen = new Map(g.mannschaften.map((m) => [m.mannschaftId, m.mannschaft.kurz || m.mannschaft.name]));
 			const z = tabelle(
 				[...namen.keys()],
-				g.spiele.map((s) => ({ heim: s.heimId, gast: s.gastId, toreHeim: s.toreHeim, toreGast: s.toreGast, beendet: s.status === 'beendet', gestrichen: s.gestrichen }))
+				g.spiele.map((s) => ({ heim: s.heimId, gast: s.gastId, toreHeim: s.toreHeim, toreGast: s.toreGast, beendet: s.status === 'beendet', gestrichen: s.gestrichen })),
+				new Map(g.mannschaften.filter((m) => m.dq).map((m) => [m.mannschaftId, m.dq as Disqualifikation]))
 			);
-			return [g.id, z.map((x) => ({ name: namen.get(x.mannschaft) ?? '?', spiele: x.spiele, tore: x.tore, gegentore: x.gegentore, punkte: x.punkte }))];
+			return [g.id, z.map((x) => ({ name: namen.get(x.mannschaft) ?? '?', spiele: x.spiele, tore: x.tore, gegentore: x.gegentore, punkte: x.punkte, dq: !!x.disqualifiziert }))];
 		})
 	);
 	return {

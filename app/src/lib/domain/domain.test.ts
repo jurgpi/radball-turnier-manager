@@ -127,3 +127,23 @@ describe('Zeitplan', () => {
 		expect(uhrzeit(1445)).toBe('00:05');
 	});
 });
+
+describe('Tabelle mit Disqualifikation', () => {
+	// 1 schlägt 2 (3:1), 3 schlägt 1 (2:0), 2 gegen 3 offen
+	const spiele: Ergebnis[] = [
+		{ heim: 1, gast: 2, toreHeim: 3, toreGast: 1, beendet: true },
+		{ heim: 3, gast: 1, toreHeim: 2, toreGast: 0, beendet: true }
+	];
+	it('annullieren: Spiele der Mannschaft zählen für niemanden, sie steht am Ende', () => {
+		const t = tabelle([1, 2, 3], spiele, new Map([[3, 'annullieren']]));
+		expect(t.map((z) => z.mannschaft)).toEqual([1, 2, 3]);
+		expect(t[0]).toMatchObject({ mannschaft: 1, spiele: 1, punkte: 3, tore: 3, gegentore: 1 });
+		expect(t[2]).toMatchObject({ mannschaft: 3, spiele: 0, punkte: 0, disqualifiziert: true });
+	});
+	it('wo: gespielte Spiele zählen weiter, Mannschaft trotzdem am Ende', () => {
+		const t = tabelle([1, 2, 3], [...spiele, { heim: 2, gast: 3, toreHeim: 5, toreGast: 0, beendet: true }], new Map([[3, 'wo']]));
+		expect(t[2]).toMatchObject({ mannschaft: 3, punkte: 3, disqualifiziert: true });
+		expect(t.find((z) => z.mannschaft === 1)).toMatchObject({ punkte: 3, spiele: 2 });
+		expect(t.find((z) => z.mannschaft === 2)).toMatchObject({ punkte: 3, tore: 6 });
+	});
+});

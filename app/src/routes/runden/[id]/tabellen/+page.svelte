@@ -18,13 +18,14 @@
 						<tbody>
 							{#each g.zeilen as z, i (z.mannschaft)}
 								<tr>
-									<td>{i + 1}.</td><td>{z.name}</td><td class="n">{z.spiele}</td><td class="n">{z.siege}</td><td class="n">{z.unentschieden}</td><td class="n">{z.niederlagen}</td>
+									<td>{z.disqualifiziert ? "–" : `${i + 1}.`}</td><td>{z.name}{#if z.disqualifiziert} <span class="pill x">disqualifiziert</span>{/if}</td><td class="n">{z.spiele}</td><td class="n">{z.siege}</td><td class="n">{z.unentschieden}</td><td class="n">{z.niederlagen}</td>
 									<td class="n">{z.tore}:{z.gegentore}</td><td class="n">{z.differenz > 0 ? '+' : ''}{z.differenz}</td><td class="n"><b>{z.punkte}</b></td>
 								</tr>
 							{/each}
 						</tbody>
 					</table>
 				</div>
+				{#each g.dq as d (d.name)}<p class="note">{d.name} disqualifiziert ({d.modus === "annullieren" ? "alle Spiele annulliert" : "offene Spiele als verloren gewertet"}){d.grund ? `: ${d.grund}` : ""}</p>{/each}
 			</div>
 		{/each}
 	</div>

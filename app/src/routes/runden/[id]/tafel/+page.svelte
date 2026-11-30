@@ -66,7 +66,7 @@
 				<h3>Tabelle {spiel.gruppe}</h3>
 				<table>
 					<tbody>
-						{#each tab as zeile, i (zeile.name)}<tr><td>{i + 1}.</td><td>{zeile.name}</td><td class="n">{zeile.spiele}</td><td class="n">{zeile.tore}:{zeile.gegentore}</td><td class="n"><b>{zeile.punkte}</b></td></tr>{/each}
+						{#each tab as zeile, i (zeile.name)}<tr><td>{zeile.dq ? "–" : `${i + 1}.`}</td><td>{zeile.name}{#if zeile.dq} (disq.){/if}</td><td class="n">{zeile.spiele}</td><td class="n">{zeile.tore}:{zeile.gegentore}</td><td class="n"><b>{zeile.punkte}</b></td></tr>{/each}
 					</tbody>
 				</table>
 			</div>

@@ -85,7 +85,10 @@ export const gruppeMannschaft = pgTable(
 			.references(() => gruppe.id, { onDelete: 'cascade' }),
 		mannschaftId: integer('mannschaft_id')
 			.notNull()
-			.references(() => mannschaft.id, { onDelete: 'cascade' })
+			.references(() => mannschaft.id, { onDelete: 'cascade' }),
+		/** Disqualifikation in dieser Gruppe: annullieren (alle Spiele zählen nicht) | wo (offene Spiele verloren) */
+		dq: text('dq'),
+		dqGrund: text('dq_grund')
 	},
 	(t) => [primaryKey({ columns: [t.gruppeId, t.mannschaftId] })]
 );
@@ -112,6 +115,8 @@ export const spiel = pgTable('spiel', {
 	gestrichen: boolean('gestrichen').notNull().default(false),
 	/** „heim“ oder „gast“: diese Mannschaft ist nicht angetreten. */
 	nichtAngetreten: text('nicht_angetreten'),
+	/** „dq“: gestrichen bzw. gewertet wegen einer Disqualifikation (wird beim Aufheben zurückgesetzt) */
+	wertung: text('wertung'),
 	// Uhr (der Server hält den Stand, die Geräte rechnen nur hoch)
 	/** geplant | h1 | hp (Halbzeitpause) | h2 | ende */
 	phase: text('phase').notNull().default('geplant'),

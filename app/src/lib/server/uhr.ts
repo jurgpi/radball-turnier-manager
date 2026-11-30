@@ -55,7 +55,7 @@ function zeitgeberLoeschen(id: number) {
 }
 
 /** Plant Halbzeit-Ende bzw. Pausen-Hinweis neu. */
-async function zeitgeberPlanen(spielId: number) {
+export async function zeitgeberPlanen(spielId: number) {
 	zeitgeberLoeschen(spielId);
 	const s = await ladeSpiel(spielId);
 	const u = stand(s);

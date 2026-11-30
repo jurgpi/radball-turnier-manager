@@ -1,5 +1,6 @@
 // Tabelle einer Gruppe: 3 Punkte Sieg, 1 Unentschieden, 0 Niederlage;
 // Reihung nach Punkten, Tordifferenz, erzielten Toren. Gestrichene Spiele zählen nicht.
+// Disqualifizierte Mannschaften stehen am Ende; bei „annullieren“ zählen ihre Spiele für niemanden.
 
 export type Ergebnis = {
 	heim: number;
@@ -20,9 +21,12 @@ export type Zeile = {
 	gegentore: number;
 	differenz: number;
 	punkte: number;
+	disqualifiziert?: boolean;
 };
 
-export function tabelle(mannschaften: number[], spiele: Ergebnis[]): Zeile[] {
+export type Disqualifikation = 'annullieren' | 'wo';
+
+export function tabelle(mannschaften: number[], spiele: Ergebnis[], dq: Map<number, Disqualifikation> = new Map()): Zeile[] {
 	const z = new Map<number, Zeile>(
 		mannschaften.map((m) => [
 			m,
@@ -31,6 +35,7 @@ export function tabelle(mannschaften: number[], spiele: Ergebnis[]): Zeile[] {
 	);
 	for (const s of spiele) {
 		if (!s.beendet || s.gestrichen) continue;
+		if (dq.get(s.heim) === 'annullieren' || dq.get(s.gast) === 'annullieren') continue;
 		const h = z.get(s.heim);
 		const g = z.get(s.gast);
 		if (!h || !g) continue;
@@ -56,6 +61,9 @@ export function tabelle(mannschaften: number[], spiele: Ergebnis[]): Zeile[] {
 		}
 	}
 	const zeilen = [...z.values()];
-	for (const r of zeilen) r.differenz = r.tore - r.gegentore;
-	return zeilen.sort((a, b) => b.punkte - a.punkte || b.differenz - a.differenz || b.tore - a.tore);
+	for (const r of zeilen) {
+		r.differenz = r.tore - r.gegentore;
+		if (dq.has(r.mannschaft)) r.disqualifiziert = true;
+	}
+	return zeilen.sort((a, b) => Number(!!a.disqualifiziert) - Number(!!b.disqualifiziert) || b.punkte - a.punkte || b.differenz - a.differenz || b.tore - a.tore);
 }
