@@ -22,5 +22,7 @@ Write-Output 'Speichere Secret …'
 Write-Output 'Setze Umgebungsvariablen (neue Revision) …'
 & $az containerapp update --subscription $sub -g $rg -n $app --only-show-errors -o none `
 	--set-env-vars "GOOGLE_CLIENT_ID=$clientId" 'GOOGLE_CLIENT_SECRET=secretref:google-secret' "ADMIN_EMAILS=$admins"
-$fqdn = & $az containerapp show --subscription $sub -g $rg -n $app --query 'properties.configuration.ingress.fqdn' -o tsv
-Write-Output "Fertig. Anmelden: https://$fqdn/login"
+$env = & $az containerapp show --subscription $sub -g $rg -n $app --query 'properties.template.containers[0].env' -o json | ConvertFrom-Json
+$origin = ($env | Where-Object name -eq 'ORIGIN').value
+Write-Output "Fertig. Anmelden: $origin/login"
+Write-Output "Bei Google muss als Weiterleitungs-URI eingetragen sein: $origin/auth/google/callback"

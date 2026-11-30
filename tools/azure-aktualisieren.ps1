@@ -12,5 +12,6 @@ $sha = (git rev-parse origin/main).Trim()
 $image = "ghcr.io/jurgpi/radball-turnier-manager:$sha"
 Write-Output "Stelle $app auf $image um …"
 & $az containerapp update --subscription $sub -g $rg -n $app --image $image --only-show-errors --query 'properties.latestRevisionName' -o tsv
-$fqdn = & $az containerapp show --subscription $sub -g $rg -n $app --query 'properties.configuration.ingress.fqdn' -o tsv
-Write-Output "Fertig: https://$fqdn"
+# Adresse aus ORIGIN (eigene Domain); JMESPath-Filter meiden, die zerlegt az.cmd in PowerShell
+$env = & $az containerapp show --subscription $sub -g $rg -n $app --query 'properties.template.containers[0].env' -o json | ConvertFrom-Json
+Write-Output "Fertig: $(($env | Where-Object name -eq 'ORIGIN').value)"

@@ -2,7 +2,14 @@
 
 Stand: 30.11.2026. Alles liegt in **Austria East** im Visual-Studio-Abonnement (nur für Entwicklung und Tests gedacht; vor echten Turnieren auf ein Vereins-Abonnement umziehen).
 
-**Adresse:** https://ca-radball-turnier.happysmoke-867da9e5.austriaeast.azurecontainerapps.io
+**Adresse:** https://turnier-manager-dev.rv-sulz.at (Azure-Adresse der App: `ca-radball-turnier.happysmoke-867da9e5.austriaeast.azurecontainerapps.io`, nur noch zum Lesen – gespeichert werden kann nur über die eigene Domain)
+
+### Eigene Domain
+
+- DNS beim Domain-Anbieter: `CNAME turnier-manager-dev` → `ca-radball-turnier.happysmoke-867da9e5.austriaeast.azurecontainerapps.io` (plus der TXT-Eintrag `asuid.turnier-manager-dev` zur Bestätigung, den Azure beim Hinzufügen anzeigt).
+- Zertifikat: kostenlos von Azure verwaltet (Managed Certificate in `cae-radball`), erneuert sich selbst.
+- Die App muss ihre Adresse kennen: Umgebungsvariable `ORIGIN=https://turnier-manager-dev.rv-sulz.at`. Davon hängen Formulare (Schutz vor fremden Seiten) und die Rückkehradresse der Google-Anmeldung ab.
+- Bei einem Wechsel der Domain: `ORIGIN` ändern **und** die neue Weiterleitungs-URI bei Google eintragen (siehe unten).
 
 ## Aufbau
 
@@ -54,8 +61,9 @@ Ohne Anmeldung offen: Anzeigetafel, Tabellen, Live-Strom. Alles andere braucht e
 1. [Google Cloud Console](https://console.cloud.google.com/) → neues Projekt „Radball Turniermanager“.
 2. *APIs & Dienste → OAuth-Zustimmungsbildschirm* (Google Auth Platform): Typ **Extern**, App-Name „Radball Turniermanager“, Support-E-Mail; Bereiche nur `openid`, `email`, `profile`. Danach **App veröffentlichen** (sonst können sich nur eingetragene Testnutzer anmelden – für diese Bereiche ist keine Prüfung durch Google nötig).
 3. *Clients → Client erstellen*: Typ **Webanwendung**, autorisierte Weiterleitungs-URIs:
-   - `https://ca-radball-turnier.happysmoke-867da9e5.austriaeast.azurecontainerapps.io/auth/google/callback`
+   - `https://turnier-manager-dev.rv-sulz.at/auth/google/callback`
    - `http://localhost:5173/auth/google/callback` (Entwicklung)
+   - (alt, kann entfernt werden: `https://ca-radball-turnier.happysmoke-867da9e5.austriaeast.azurecontainerapps.io/auth/google/callback`)
 4. Client-ID und Client-Secret in Azure hinterlegen – das Skript fragt beides und die Administrator-Adresse(n) ab:
    ```powershell
    powershell -File tools\azure-google-anmeldung.ps1
