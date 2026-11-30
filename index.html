@@ -357,7 +357,7 @@ nav.tabs a.lock{opacity:.45}
 
 <div class="app">
   <header class="top">
-    <div class="brand"><b>Radball Turniermanager</b><span id="hdrInfo"></span><span class="mock">Klick-Mockup · Beispieldaten</span><span id="userbox" class="userbox"></span></div>
+    <div class="brand"><b>Radball Turniermanager</b><span id="hdrInfo"></span><span class="mock">Klick-Mockup · Beispieldaten · Version 27</span><span id="userbox" class="userbox"></span></div>
     <div class="simbar" id="simbar"></div>
     <nav class="tabs" id="tabs"></nav>
   </header>
@@ -699,7 +699,7 @@ function render(){
   document.getElementById('overlay').innerHTML='';
   document.body.classList.toggle('one-field',!M());
   document.body.classList.toggle('present',(v==='tafel'||v==='info')&&ui.present);
-  document.getElementById('main').innerHTML=(ui.loginOpen?loginOverlay():'')+(!can(v)?vLocked(v):({planung:vPlanung,spielplan:vSpielplan,zeitplan:vZeitplan,live:vLive,gericht:vGericht,tafel:vTafel,info:vInfo,fan:vFan,tabellen:vTabellen,druck:vDruck,protokoll:vProtokoll,benutzer:vBenutzer})[v]());
+  document.getElementById('main').innerHTML=(v==='login'?loginOverlay():!can(v)?vLocked(v):({planung:vPlanung,spielplan:vSpielplan,zeitplan:vZeitplan,live:vLive,gericht:vGericht,tafel:vTafel,info:vInfo,fan:vFan,tabellen:vTabellen,druck:vDruck,protokoll:vProtokoll,benutzer:vBenutzer})[v]());
   const g2=document.getElementById('gsc');if(g2){if(keep.gx!=null)g2.scrollLeft=keep.gx;else{const nl=g2.querySelector('.g-now');if(nl)g2.scrollLeft=Math.max(0,nl.offsetLeft-160)}}
   const f2=document.getElementById('fansc');if(f2&&keep.fy!=null)f2.scrollTop=keep.fy;
   updateClocks();
@@ -1275,9 +1275,9 @@ const act={
   raddsave(){const o=String(ui.draft['r-ort']||'').trim(),d=String(ui.draft['r-datum']||'').trim();if(!o||!d)return toast('Bitte Spielort und Datum angeben');
     const [y,m,t]=d.split('-');S.rounds.push({n:(S.rounds.length+1)+'. Runde',o,d:t&&m&&y?t+'.'+m+'.'+y:d});
     ['r-ort','r-datum'].forEach(k=>delete ui.draft[k]);ui.radd=false;save();render();toast('Runde angelegt')},
-  login(){ui.loginOpen=true;render();try{window.scrollTo(0,0);const b=document.querySelector('.acct');if(b)b.focus()}catch(e){}},
-  loginclose(){ui.loginOpen=false;render()},
-  loginas(d){const u=S.users.find(x=>x.id===d.id);if(!u)return;ui.userId=u.id;try{localStorage.setItem('radball-user',u.id)}catch(e){}u.last=new Date().toLocaleString('de-AT');u.invited=false;ui.loginOpen=false;audit('Angemeldet über Google');save();render();toast('Angemeldet als '+u.name)},
+  login(){if(view()!=='login')ui.prevView=view();nav('login')},
+  loginclose(){nav(ui.prevView||'spielplan')},
+  loginas(d){const u=S.users.find(x=>x.id===d.id);if(!u)return;ui.userId=u.id;try{localStorage.setItem('radball-user',u.id)}catch(e){}u.last=new Date().toLocaleString('de-AT');u.invited=false;audit('Angemeldet über Google');save();const back=ui.prevView&&ui.prevView!=='login'&&can(ui.prevView)?ui.prevView:(VIEWS.find(x=>ACCESS[x[0]]&&can(x[0]))||['spielplan'])[0];nav(back);toast('Angemeldet als '+u.name)},
   logout(){audit('Abgemeldet');ui.userId='';try{localStorage.setItem('radball-user','')}catch(e){}save();render();toast('Abgemeldet')},
   uinvite(){const n=String(ui.draft['u-name']||'').trim(),m=String(ui.draft['u-mail']||'').trim().toLowerCase(),r=ui.draft['u-role']||'gericht';
     if(!n||!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(m))return toast('Bitte Name und gültige E-Mail angeben');
