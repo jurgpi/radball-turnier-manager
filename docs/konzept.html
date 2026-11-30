@@ -95,7 +95,7 @@ footer{font-size:13px;color:var(--grau);border-top:1px solid var(--line);padding
 <div class="wrap">
 
 <header style="display:flex;flex-direction:column;gap:14px">
-  <div class="eyebrow">RV Sulz · Konzept · Stand 20.11.2026</div>
+  <div class="eyebrow">RV Sulz · Konzept · Stand 30.11.2026</div>
   <h1>Radball Turniermanager</h1>
   <p class="lead">Gruppen bilden, Turnier- und Zeitplan erzeugen, Spiele verschieben, das Turnier live mit Timer steuern, eine Anzeigetafel fürs Publikum zeigen und alles ausdrucken. Ein Bewerb kann ein einzelner Turniertag sein oder sich wie der ASVÖ-Cup über mehrere Runden an verschiedenen Orten ziehen.</p>
   <div class="facts">
@@ -130,10 +130,10 @@ footer{font-size:13px;color:var(--grau);border-top:1px solid var(--line);padding
   <div class="chain" aria-label="Geräte in der Halle">
     <div class="node"><b>Laptop</b><span>Server, Turnierleitung</span></div><span class="arr">→</span>
     <div class="node"><b>Beamer / TV</b><span>Anzeigetafel</span></div>
-    <div class="node"><b>Tablet je Feld</b><span>Wettkampfgericht</span></div>
+    <div class="node"><b>Tablet am Tisch</b><span>Wettkampfgericht</span></div>
     <div class="node"><b>Handy</b><span>Turnierleitung</span></div>
   </div>
-  <p class="note">Technik: Node.js mit TypeScript, SvelteKit (Oberfläche und Schnittstelle in einem), SQLite als Datenbank, WebSocket für die Live-Übertragung, als PWA installierbar. Quellcode in Git.</p>
+  <p class="note">Welche Technik dahintersteht und wie das Ganze betrieben wird, beschreibt Abschnitt 08.</p>
 </section>
 
 <section>
@@ -247,17 +247,54 @@ footer{font-size:13px;color:var(--grau);border-top:1px solid var(--line);padding
 </section>
 
 <section>
-  <h2><span class="nr">08</span>Umsetzung in Phasen</h2>
+  <h2><span class="nr">08</span>Technik und Betrieb</h2>
+  <p>Ein Programm, zwei Rollen: Online auf Azure ist es die Zentrale, auf dem Turnier-Laptop läuft dasselbe Programm als Windows-Anwendung für die Halle. Beide gleichen laufend ab.</p>
+  <div class="chain" aria-label="Betrieb">
+    <div class="node"><b>Azure</b><span>Container App · PostgreSQL · Backups</span></div><span class="arr">⇄</span>
+    <div class="node"><b>Turnier-Laptop</b><span>Windows-Programm · SQLite</span></div><span class="arr">⇄</span>
+    <div class="node"><b>Hallen-WLAN</b><span>Tablets · Tafel · Infoscreen · Buzzer</span></div>
+  </div>
+  <div class="scroll">
+    <table>
+      <thead><tr><th>Baustein</th><th>Wahl</th><th>Warum</th></tr></thead>
+      <tbody>
+        <tr><td>Oberfläche und Server</td><td>SvelteKit mit TypeScript auf Node.js</td><td>eine Codebasis für alle Ansichten, flott auch auf älteren Tablets</td></tr>
+        <tr><td>Datenbank online</td><td>Azure Database for PostgreSQL</td><td>verwaltet, automatische Backups</td></tr>
+        <tr><td>Datenbank Laptop</td><td>SQLite</td><td>eine Datei, keine Installation, offline</td></tr>
+        <tr><td>Datenzugriff</td><td>Drizzle</td><td>dasselbe Datenmodell für PostgreSQL und SQLite</td></tr>
+        <tr><td>Live-Daten</td><td>WebSocket</td><td>Uhr, Tore und Signale ohne Verzögerung</td></tr>
+        <tr><td>Abgleich</td><td>Ereignis-Protokoll mit Warteschlange</td><td>offline nichts verloren, zugleich Änderungsprotokoll</td></tr>
+        <tr><td>Anmeldung</td><td>Google über OpenID Connect</td><td>kein eigenes Passwort-System, nur eingeladene Konten</td></tr>
+        <tr><td>Fan-App</td><td>PWA mit Web-Push</td><td>per QR-Code ohne App-Store</td></tr>
+        <tr><td>Laptop-Programm</td><td>Electron mit Setup-Datei</td><td>bringt Node.js mit, installiert per Doppelklick</td></tr>
+        <tr><td>Buzzer und Leuchte</td><td>Shelly-Relais im Hallen-WLAN</td><td>einfache, günstige Hardware</td></tr>
+        <tr><td>Tests und Auslieferung</td><td>GitHub Actions mit Vitest und Playwright</td><td>jede Änderung geprüft, Container und Setup-Datei automatisch gebaut</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="grid">
+    <div class="box key"><h3>Online auf Azure</h3><p>Azure Container Apps (alternativ App Service) mit PostgreSQL in der kleinsten Stufe, Blob Storage für Backups und PDFs, Application Insights für Fehler. WebSocket aktiv und mindestens eine Instanz dauerhaft an. Region in der EU, z. B. Germany West Central. Grob geschätzt 25–40 € im Monat; vor dem Start im Azure-Preisrechner prüfen und nach Vereins-Guthaben fragen.</p></div>
+    <div class="box"><h3>Turnier-Laptop als Windows-Programm</h3><p>Setup-Datei per Doppelklick, gibt die Firewall fürs private Netz frei. Steuerzentrale zeigt Internet- und Abgleichstatus, einen QR-Code zum Koppeln der Tablets und öffnet Anzeigetafel oder Infoscreen im Vollbild auf dem Beamer. Verhindert den Ruhezustand. Updates nur außerhalb eines laufenden Turniers.</p></div>
+    <div class="box"><h3>Anmeldung ohne Internet</h3><p>Google braucht Internet. Laptop und Gericht-Tablets werden deshalb vor dem Turnier angemeldet beziehungsweise per QR-Code gekoppelt und bleiben angemeldet. Als Notlösung vergibt der Laptop eine PIN je Tisch.</p></div>
+    <div class="box"><h3>Domain bei domainfactory</h3><p>Die Vereinsseite bleibt bei domainfactory. Eine Subdomain wie turnier.rv-sulz.at zeigt auf Azure. Das klassische Webhosting eignet sich vermutlich nicht für ein dauerhaft laufendes Node.js-Programm mit WebSocket; beim Paket oder Support klären.</p></div>
+    <div class="box"><h3>Datenschutz</h3><p>Daten in einer EU-Region mit Auftragsverarbeitungsvertrag. Öffentlich erscheinen nur Mannschaftsnamen, Spielernamen nur für angemeldete Rollen. Bearbeiter werden über das Änderungsprotokoll informiert.</p></div>
+    <div class="box"><h3>Einfachere Alternative</h3><p>Ein kleiner Linux-Server mit Docker kostet nur wenige Euro im Monat. Backups, Updates und Überwachung liegen dann aber beim Verein.</p></div>
+  </div>
+</section>
+
+<section>
+  <h2><span class="nr">09</span>Umsetzung in Phasen</h2>
   <div class="scroll">
     <table>
       <thead><tr><th>Phase</th><th>Inhalt</th><th>Ergebnis</th></tr></thead>
       <tbody>
-        <tr><td>1 Grundgerüst</td><td>Git-Repository, SvelteKit, SQLite, Datenmodell, Stammdaten</td><td>Bewerb mit Runden und Mannschaften erfassbar</td></tr>
+        <tr><td>1 Grundgerüst</td><td>Git-Repository, SvelteKit, PostgreSQL und SQLite, Datenmodell, Stammdaten</td><td>Bewerb mit Runden und Mannschaften erfassbar</td></tr>
         <tr><td>2 Spielplan und Tabelle</td><td>Round-Robin-Generator, Ergebniseingabe, Wertung, Gruppenwechsel</td><td>Tabellen stimmen mit den Excel-Ergebnissen überein</td></tr>
         <tr><td>3 Zeitplan und Felder</td><td>Generator für 1–3 Felder, Verschieben, Konfliktprüfung</td><td>fertiger Tagesplan</td></tr>
         <tr><td>4 Live-Betrieb</td><td>Timer, Gericht, Manager, Anzeigetafel, Echtzeit-Sync</td><td>Turnier live steuerbar</td></tr>
         <tr><td>5 Druck</td><td>Druck-Layouts</td><td>Spielbögen und Pläne als PDF</td></tr>
-        <tr><td>6 Abgleich</td><td>Laptop-Rolle „Halle“, laufender Abgleich mit dem Server, Warteschlange ohne Internet, Offline-PWA</td><td>Halle läuft auch ohne Internet weiter</td></tr>
+        <tr><td>6 Abgleich und Laptop</td><td>Windows-Programm für die Halle, laufender Abgleich mit dem Server, Warteschlange ohne Internet, Offline-PWA</td><td>Halle läuft auch ohne Internet weiter</td></tr>
+        <tr><td>7 Betrieb</td><td>Azure einrichten, Subdomain, Google-Anmeldung, Rollen und Änderungsprotokoll, automatische Auslieferung</td><td>online erreichbar, Zugang nur für eingeladene Personen</td></tr>
       </tbody>
     </table>
   </div>
