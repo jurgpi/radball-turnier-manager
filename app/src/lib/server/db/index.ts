@@ -15,7 +15,9 @@ async function open() {
 		const { default: postgres } = await import('postgres');
 		const { drizzle } = await import('drizzle-orm/postgres-js');
 		const { migrate } = await import('drizzle-orm/postgres-js/migrator');
-		const client = postgres(url, { max: 5, ssl: url.includes('localhost') ? false : 'require' });
+		// Verschlüsselung über die Adresse steuerbar: ?sslmode=disable im privaten Netz bzw. lokal, sonst erzwungen.
+		const ohneSsl = /[?&]sslmode=disable\b/.test(url) || url.includes('localhost');
+		const client = postgres(url.replace(/([?&])sslmode=[^&]*&?/, '$1').replace(/[?&]$/, ''), { max: 5, ssl: ohneSsl ? false : 'require' });
 		const db = drizzle(client, { schema });
 		await migrate(db, { migrationsFolder });
 		return db as unknown as ReturnType<typeof import('drizzle-orm/pglite').drizzle<typeof schema>>;
