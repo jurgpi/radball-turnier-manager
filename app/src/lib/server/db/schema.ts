@@ -1,0 +1,170 @@
+// Datenmodell des Radball Turniermanagers.
+// Eine Sprache für alles: PostgreSQL auf Azure, PGlite (eingebettetes PostgreSQL) auf dem Hallen-Laptop.
+import { relations } from 'drizzle-orm';
+import {
+	boolean,
+	integer,
+	jsonb,
+	pgTable,
+	primaryKey,
+	serial,
+	text,
+	timestamp
+} from 'drizzle-orm/pg-core';
+
+/** Ein Bewerb, z. B. „ASVÖ-Cup 2026“; kann aus einem oder mehreren Turniertagen (Runden) bestehen. */
+export const bewerb = pgTable('bewerb', {
+	id: serial('id').primaryKey(),
+	name: text('name').notNull(),
+	veranstalter: text('veranstalter').notNull().default(''),
+	erstelltAm: timestamp('erstellt_am', { withTimezone: true }).notNull().defaultNow()
+});
+
+/** Ein Turniertag an einem Ort. Zeiten als „HH:MM“, Datum als ISO-Datum. */
+export const runde = pgTable('runde', {
+	id: serial('id').primaryKey(),
+	bewerbId: integer('bewerb_id')
+		.notNull()
+		.references(() => bewerb.id, { onDelete: 'cascade' }),
+	nr: integer('nr').notNull(),
+	ort: text('ort').notNull(),
+	datum: text('datum').notNull(),
+	beginn: text('beginn').notNull().default('09:00'),
+	felder: integer('felder').notNull().default(1),
+	/** Pause in Minuten, wenn auf einem Feld die Gruppe wechselt. */
+	pauseGruppenwechsel: integer('pause_gruppenwechsel').notNull().default(5),
+	/** Tore für die siegreiche Mannschaft bei Nichtantreten. */
+	toreNichtantreten: integer('tore_nichtantreten').notNull().default(5)
+});
+
+/** Feste Pausen, die auf allen Feldern gelten (z. B. Mittagspause). */
+export const pausenblock = pgTable('pausenblock', {
+	id: serial('id').primaryKey(),
+	rundeId: integer('runde_id')
+		.notNull()
+		.references(() => runde.id, { onDelete: 'cascade' }),
+	bezeichnung: text('bezeichnung').notNull(),
+	beginn: text('beginn').notNull(),
+	dauer: integer('dauer').notNull()
+});
+
+/** Gruppe innerhalb einer Runde, z. B. „Schüler C1“. */
+export const gruppe = pgTable('gruppe', {
+	id: serial('id').primaryKey(),
+	rundeId: integer('runde_id')
+		.notNull()
+		.references(() => runde.id, { onDelete: 'cascade' }),
+	name: text('name').notNull(),
+	reihenfolge: integer('reihenfolge').notNull().default(0),
+	halbzeit: integer('halbzeit').notNull().default(5),
+	halbzeitpause: integer('halbzeitpause').notNull().default(2),
+	pauseNachSpiel: integer('pause_nach_spiel').notNull().default(2),
+	/** „auto“ oder Feldnummer als Text. */
+	feld: text('feld').notNull().default('auto'),
+	/** Gruppen mit gleichem Schlüssel spielen im Wechsel. */
+	zyklus: text('zyklus')
+});
+
+/** Mannschaft eines Bewerbs (Verein + Nummer). Spielernamen kommen erst später und nie öffentlich. */
+export const mannschaft = pgTable('mannschaft', {
+	id: serial('id').primaryKey(),
+	bewerbId: integer('bewerb_id')
+		.notNull()
+		.references(() => bewerb.id, { onDelete: 'cascade' }),
+	name: text('name').notNull(),
+	kurz: text('kurz').notNull().default('')
+});
+
+/** Zuordnung Mannschaft ↔ Gruppe (je Runde, daher sind Gruppenwechsel zwischen Runden möglich). */
+export const gruppeMannschaft = pgTable(
+	'gruppe_mannschaft',
+	{
+		gruppeId: integer('gruppe_id')
+			.notNull()
+			.references(() => gruppe.id, { onDelete: 'cascade' }),
+		mannschaftId: integer('mannschaft_id')
+			.notNull()
+			.references(() => mannschaft.id, { onDelete: 'cascade' })
+	},
+	(t) => [primaryKey({ columns: [t.gruppeId, t.mannschaftId] })]
+);
+
+/** Ein Spiel. Start in Minuten ab Mitternacht (Plan). */
+export const spiel = pgTable('spiel', {
+	id: serial('id').primaryKey(),
+	gruppeId: integer('gruppe_id')
+		.notNull()
+		.references(() => gruppe.id, { onDelete: 'cascade' }),
+	nr: integer('nr').notNull(),
+	heimId: integer('heim_id')
+		.notNull()
+		.references(() => mannschaft.id),
+	gastId: integer('gast_id')
+		.notNull()
+		.references(() => mannschaft.id),
+	feld: integer('feld').notNull().default(1),
+	start: integer('start').notNull().default(0),
+	/** geplant | laeuft | beendet */
+	status: text('status').notNull().default('geplant'),
+	toreHeim: integer('tore_heim').notNull().default(0),
+	toreGast: integer('tore_gast').notNull().default(0),
+	gestrichen: boolean('gestrichen').notNull().default(false),
+	/** „heim“ oder „gast“: diese Mannschaft ist nicht angetreten. */
+	nichtAngetreten: text('nicht_angetreten')
+});
+
+/** Benutzer mit Rolle; Anmeldung später über Google. */
+export const benutzer = pgTable('benutzer', {
+	id: serial('id').primaryKey(),
+	name: text('name').notNull(),
+	email: text('email').notNull().unique(),
+	/** admin | leitung | kommissaer | gericht */
+	rolle: text('rolle').notNull(),
+	aktiv: boolean('aktiv').notNull().default(true)
+});
+
+/** Ereignis-Protokoll: Grundlage für den Abgleich Laptop ⇄ Server und das Änderungsprotokoll. Wird nur ergänzt. */
+export const ereignis = pgTable('ereignis', {
+	id: serial('id').primaryKey(),
+	/** weltweit eindeutige Kennung, damit doppelt übertragene Ereignisse erkannt werden */
+	uid: text('uid').notNull().unique(),
+	zeit: timestamp('zeit', { withTimezone: true }).notNull().defaultNow(),
+	benutzer: text('benutzer').notNull().default(''),
+	rolle: text('rolle').notNull().default(''),
+	typ: text('typ').notNull(),
+	text: text('text').notNull(),
+	daten: jsonb('daten')
+});
+
+export const bewerbRelations = relations(bewerb, ({ many }) => ({
+	runden: many(runde),
+	mannschaften: many(mannschaft)
+}));
+export const rundeRelations = relations(runde, ({ one, many }) => ({
+	bewerb: one(bewerb, { fields: [runde.bewerbId], references: [bewerb.id] }),
+	gruppen: many(gruppe),
+	pausen: many(pausenblock)
+}));
+export const gruppeRelations = relations(gruppe, ({ one, many }) => ({
+	runde: one(runde, { fields: [gruppe.rundeId], references: [runde.id] }),
+	mannschaften: many(gruppeMannschaft),
+	spiele: many(spiel)
+}));
+export const gruppeMannschaftRelations = relations(gruppeMannschaft, ({ one }) => ({
+	gruppe: one(gruppe, { fields: [gruppeMannschaft.gruppeId], references: [gruppe.id] }),
+	mannschaft: one(mannschaft, { fields: [gruppeMannschaft.mannschaftId], references: [mannschaft.id] })
+}));
+export const spielRelations = relations(spiel, ({ one }) => ({
+	gruppe: one(gruppe, { fields: [spiel.gruppeId], references: [gruppe.id] }),
+	heim: one(mannschaft, { fields: [spiel.heimId], references: [mannschaft.id], relationName: 'heim' }),
+	gast: one(mannschaft, { fields: [spiel.gastId], references: [mannschaft.id], relationName: 'gast' })
+}));
+export const pausenblockRelations = relations(pausenblock, ({ one }) => ({
+	runde: one(runde, { fields: [pausenblock.rundeId], references: [runde.id] })
+}));
+export const mannschaftRelations = relations(mannschaft, ({ one, many }) => ({
+	bewerb: one(bewerb, { fields: [mannschaft.bewerbId], references: [bewerb.id] }),
+	gruppen: many(gruppeMannschaft),
+	heimSpiele: many(spiel, { relationName: 'heim' }),
+	gastSpiele: many(spiel, { relationName: 'gast' })
+}));

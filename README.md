@@ -2,7 +2,7 @@
 
 Planung und Live-Steuerung von Radball-Turnieren: Gruppen bilden, Spiel- und Zeitplan auf 1–3 Feldern erzeugen, Spiele verschieben, Wettkampfgericht mit Timer, Anzeigetafel, Infoscreen, Fan-App mit QR-Code und Druckbögen. Ein Bewerb kann ein einzelner Turniertag sein oder über mehrere Runden gehen (z. B. ASVÖ-Cup).
 
-**Stand:** Konzept und klickbares Mockup mit Beispieldaten. Noch keine echte Anwendung.
+**Stand:** Konzept, klickbares Mockup und die ersten Teile der echten Anwendung (`app/`: Bewerbe, Runden, Gruppen, Mannschaften, Spielplan, Zeitplan, Tabellen). Details und Start: [app/README.md](app/README.md).
 
 ## Ansehen
 
@@ -26,6 +26,8 @@ Im Mockup läuft alles im Browser. Eingaben bleiben nur im eigenen Browser gespe
 | `docs/konzept.html` | Quelle des Konzepts |
 | `index.html`, `konzept.html` | Erzeugte Seiten für GitHub Pages |
 | `tools/build-pages.ps1` | Erzeugt die Seiten aus `docs/` |
+| `app/` | Die echte Anwendung (SvelteKit, PostgreSQL/PGlite) |
+| `.github/workflows/app.yml` | Prüft die App bei jedem Push (Typen, Tests, Build) |
 
 Nach Änderungen an `docs/`:
 

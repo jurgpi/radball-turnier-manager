@@ -1,0 +1,45 @@
+// Datenbankverbindung: PostgreSQL (Azure), wenn DATABASE_URL mit postgres:// beginnt,
+// sonst PGlite (eingebettetes PostgreSQL) im Ordner DATABASE_URL bzw. ./data/pglite.
+// Beim ersten Zugriff werden die Migrationen aus ./drizzle eingespielt.
+import { resolve } from 'node:path';
+import { mkdirSync } from 'node:fs';
+import * as schema from './schema';
+
+type Db = Awaited<ReturnType<typeof open>>;
+let pending: Promise<Db> | null = null;
+
+async function open() {
+	const url = process.env.DATABASE_URL ?? '';
+	const migrationsFolder = resolve(process.cwd(), 'drizzle');
+	if (/^postgres(ql)?:\/\//.test(url)) {
+		const { default: postgres } = await import('postgres');
+		const { drizzle } = await import('drizzle-orm/postgres-js');
+		const { migrate } = await import('drizzle-orm/postgres-js/migrator');
+		const client = postgres(url, { max: 5, ssl: url.includes('localhost') ? false : 'require' });
+		const db = drizzle(client, { schema });
+		await migrate(db, { migrationsFolder });
+		return db as unknown as ReturnType<typeof import('drizzle-orm/pglite').drizzle<typeof schema>>;
+	}
+	const dir = resolve(process.cwd(), url || 'data/pglite');
+	mkdirSync(dir, { recursive: true });
+	const { PGlite } = await import('@electric-sql/pglite');
+	const { drizzle } = await import('drizzle-orm/pglite');
+	const { migrate } = await import('drizzle-orm/pglite/migrator');
+	const db = drizzle(new PGlite(dir), { schema });
+	await migrate(db, { migrationsFolder });
+	return db;
+}
+
+/** Liefert die (einmalig geöffnete und migrierte) Datenbank. */
+export function getDb(): Promise<Db> {
+	pending ??= open().then(async (db) => {
+		if (process.env.SEED_DEMO !== '0') {
+			const { seedDemo } = await import('../seed');
+			await seedDemo(db);
+		}
+		return db;
+	});
+	return pending;
+}
+
+export { schema };

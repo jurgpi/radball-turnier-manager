@@ -1,0 +1,198 @@
+import { error, fail } from '@sveltejs/kit';
+import { and, eq } from 'drizzle-orm';
+import { getDb, schema as t } from '#lib/server/db/index.ts';
+import { gruppenDerRunde, ladeRunde, protokoll, reihenfolgeNormalisieren, spielplanErzeugen, zeitplanBerechnen } from '#lib/server/turnier.ts';
+import type { Actions, PageServerLoad } from './$types';
+
+const zahl = (f: FormData, k: string, min: number, max: number, def: number) => {
+	const v = Number(f.get(k));
+	return Number.isFinite(v) ? Math.min(max, Math.max(min, Math.round(v))) : def;
+};
+const kurz = (n: string) => n.replace('Dornbirn', 'D´birn').replace('Mosnang', 'Mo');
+
+export const load: PageServerLoad = async ({ params }) => {
+	const runde = await ladeRunde(Number(params.id));
+	if (!runde) error(404, 'Runde nicht gefunden');
+	return { runde };
+};
+
+async function gruppeDerRunde(rundeId: number, gruppeId: number) {
+	const db = await getDb();
+	const [g] = await db.select().from(t.gruppe).where(and(eq(t.gruppe.id, gruppeId), eq(t.gruppe.rundeId, rundeId)));
+	return g ?? null;
+}
+
+export const actions: Actions = {
+	einstellungen: async ({ request, params }) => {
+		const f = await request.formData();
+		const id = Number(params.id);
+		const beginn = String(f.get('beginn') ?? '');
+		if (!/^\d{2}:\d{2}$/.test(beginn)) return fail(400, { fehler: 'Bitte einen gültigen Beginn angeben.' });
+		const db = await getDb();
+		await db
+			.update(t.runde)
+			.set({ beginn, felder: zahl(f, 'felder', 1, 3, 1), pauseGruppenwechsel: zahl(f, 'pauseGruppenwechsel', 0, 60, 5) })
+			.where(eq(t.runde.id, id));
+		await zeitplanBerechnen(id);
+		await protokoll('runde.einstellungen', `Einstellungen der Runde geändert (Beginn ${beginn})`, { id });
+		return { ok: 'Gespeichert, Zeitplan neu berechnet.' };
+	},
+
+	pause: async ({ request, params }) => {
+		const f = await request.formData();
+		const bezeichnung = String(f.get('bezeichnung') ?? '').trim() || 'Pause';
+		const beginn = String(f.get('beginn') ?? '');
+		if (!/^\d{2}:\d{2}$/.test(beginn)) return fail(400, { fehler: 'Bitte einen Beginn für die Pause angeben.' });
+		const db = await getDb();
+		await db.insert(t.pausenblock).values({ rundeId: Number(params.id), bezeichnung, beginn, dauer: zahl(f, 'dauer', 5, 180, 30) });
+		await zeitplanBerechnen(Number(params.id));
+		await protokoll('pause.neu', `Feste Pause angelegt: ${bezeichnung} ${beginn}`);
+		return { ok: 'Pause angelegt.' };
+	},
+	pauseLoeschen: async ({ request, params }) => {
+		const f = await request.formData();
+		const db = await getDb();
+		await db.delete(t.pausenblock).where(and(eq(t.pausenblock.id, Number(f.get('id'))), eq(t.pausenblock.rundeId, Number(params.id))));
+		await zeitplanBerechnen(Number(params.id));
+		await protokoll('pause.loeschen', 'Feste Pause entfernt');
+		return { ok: 'Pause entfernt.' };
+	},
+
+	gruppe: async ({ request, params }) => {
+		const f = await request.formData();
+		const name = String(f.get('name') ?? '').trim();
+		if (!name) return fail(400, { fehler: 'Bitte einen Gruppennamen angeben.' });
+		const rundeId = Number(params.id);
+		const db = await getDb();
+		const anzahl = (await gruppenDerRunde(rundeId)).length;
+		await db.insert(t.gruppe).values({
+			rundeId,
+			name,
+			reihenfolge: anzahl,
+			halbzeit: zahl(f, 'halbzeit', 3, 15, 5),
+			halbzeitpause: zahl(f, 'halbzeitpause', 0, 15, 2),
+			pauseNachSpiel: zahl(f, 'pauseNachSpiel', 0, 30, 2)
+		});
+		await protokoll('gruppe.neu', `Gruppe angelegt: ${name}`);
+		return { ok: `${name} angelegt.` };
+	},
+
+	gruppeAendern: async ({ request, params }) => {
+		const f = await request.formData();
+		const rundeId = Number(params.id);
+		const g = await gruppeDerRunde(rundeId, Number(f.get('id')));
+		if (!g) return fail(404, { fehler: 'Gruppe nicht gefunden.' });
+		const db = await getDb();
+		const feld = String(f.get('feld') ?? 'auto');
+		await db
+			.update(t.gruppe)
+			.set({
+				halbzeit: zahl(f, 'halbzeit', 3, 15, g.halbzeit),
+				halbzeitpause: zahl(f, 'halbzeitpause', 0, 15, g.halbzeitpause),
+				pauseNachSpiel: zahl(f, 'pauseNachSpiel', 0, 30, g.pauseNachSpiel),
+				feld: /^[1-3]$/.test(feld) ? feld : 'auto'
+			})
+			.where(eq(t.gruppe.id, g.id));
+		// Im Wechsel mit einer anderen Gruppe (gleicher Zyklus-Schlüssel)
+		const partnerId = Number(f.get('wechselMit') || 0);
+		const alt = g.zyklus;
+		if (alt) {
+			await db.update(t.gruppe).set({ zyklus: null }).where(eq(t.gruppe.id, g.id));
+			const rest = (await gruppenDerRunde(rundeId)).filter((x) => x.zyklus === alt);
+			if (rest.length === 1) await db.update(t.gruppe).set({ zyklus: null }).where(eq(t.gruppe.id, rest[0].id));
+		}
+		if (partnerId && partnerId !== g.id) {
+			const p = await gruppeDerRunde(rundeId, partnerId);
+			if (p) {
+				const key = p.zyklus || `Z${p.id}`;
+				await db.update(t.gruppe).set({ zyklus: key }).where(eq(t.gruppe.id, p.id));
+				await db.update(t.gruppe).set({ zyklus: key }).where(eq(t.gruppe.id, g.id));
+			}
+		}
+		await zeitplanBerechnen(rundeId);
+		await protokoll('gruppe.aendern', `Gruppe geändert: ${g.name}`);
+		return { ok: `${g.name} gespeichert, Zeitplan neu berechnet.` };
+	},
+
+	verschiebeGruppe: async ({ request, params }) => {
+		const f = await request.formData();
+		const rundeId = Number(params.id);
+		await reihenfolgeNormalisieren(rundeId);
+		const gs = await gruppenDerRunde(rundeId);
+		const i = gs.findIndex((g) => g.id === Number(f.get('id')));
+		const j = i + (f.get('richtung') === 'hoch' ? -1 : 1);
+		if (i < 0 || j < 0 || j >= gs.length) return;
+		const db = await getDb();
+		await db.update(t.gruppe).set({ reihenfolge: j }).where(eq(t.gruppe.id, gs[i].id));
+		await db.update(t.gruppe).set({ reihenfolge: i }).where(eq(t.gruppe.id, gs[j].id));
+		await zeitplanBerechnen(rundeId);
+		await protokoll('gruppe.reihenfolge', `Reihenfolge geändert: ${gs[i].name}`);
+	},
+
+	gruppeLoeschen: async ({ request, params }) => {
+		const f = await request.formData();
+		const rundeId = Number(params.id);
+		const g = await gruppeDerRunde(rundeId, Number(f.get('id')));
+		if (!g) return fail(404, { fehler: 'Gruppe nicht gefunden.' });
+		const db = await getDb();
+		const gespielt = await db.select().from(t.spiel).where(and(eq(t.spiel.gruppeId, g.id), eq(t.spiel.status, 'beendet')));
+		if (gespielt.length) return fail(400, { fehler: `${g.name} hat schon gespielt und kann nicht gelöscht werden.` });
+		await db.delete(t.gruppe).where(eq(t.gruppe.id, g.id));
+		await reihenfolgeNormalisieren(rundeId);
+		await zeitplanBerechnen(rundeId);
+		await protokoll('gruppe.loeschen', `Gruppe gelöscht: ${g.name}`);
+		return { ok: `${g.name} gelöscht.` };
+	},
+
+	mannschaft: async ({ request, params }) => {
+		const f = await request.formData();
+		const rundeId = Number(params.id);
+		const name = String(f.get('name') ?? '').trim();
+		const g = await gruppeDerRunde(rundeId, Number(f.get('gruppeId')));
+		if (!g || !name) return fail(400, { fehler: 'Bitte einen Mannschaftsnamen angeben.' });
+		const db = await getDb();
+		const [r] = await db.select().from(t.runde).where(eq(t.runde.id, rundeId));
+		const [m] = await db.insert(t.mannschaft).values({ bewerbId: r.bewerbId, name, kurz: kurz(name) }).returning();
+		await db.insert(t.gruppeMannschaft).values({ gruppeId: g.id, mannschaftId: m.id });
+		await spielplanErzeugen(rundeId);
+		await protokoll('mannschaft.neu', `${name} zu ${g.name} hinzugefügt`);
+		return { ok: `${name} hinzugefügt, Spielplan neu erzeugt.` };
+	},
+
+	mannschaftVerschieben: async ({ request, params }) => {
+		const f = await request.formData();
+		const rundeId = Number(params.id);
+		const von = await gruppeDerRunde(rundeId, Number(f.get('von')));
+		const nach = await gruppeDerRunde(rundeId, Number(f.get('nach')));
+		const mId = Number(f.get('mannschaftId'));
+		if (!von || !nach || von.id === nach.id) return;
+		const db = await getDb();
+		await db.update(t.gruppeMannschaft).set({ gruppeId: nach.id }).where(and(eq(t.gruppeMannschaft.gruppeId, von.id), eq(t.gruppeMannschaft.mannschaftId, mId)));
+		await spielplanErzeugen(rundeId);
+		const [m] = await db.select().from(t.mannschaft).where(eq(t.mannschaft.id, mId));
+		await protokoll('mannschaft.wechsel', `${m?.name} wechselt von ${von.name} zu ${nach.name}`);
+		return { ok: `${m?.name} spielt jetzt in ${nach.name}. Spielpläne neu erzeugt.` };
+	},
+
+	mannschaftEntfernen: async ({ request, params }) => {
+		const f = await request.formData();
+		const rundeId = Number(params.id);
+		const g = await gruppeDerRunde(rundeId, Number(f.get('gruppeId')));
+		const mId = Number(f.get('mannschaftId'));
+		if (!g) return;
+		const db = await getDb();
+		const gespielt = await db.select().from(t.spiel).where(and(eq(t.spiel.gruppeId, g.id), eq(t.spiel.status, 'beendet')));
+		if (gespielt.length) return fail(400, { fehler: `${g.name} hat schon gespielt. Mannschaften können dann nur noch über das Wettkampfgericht disqualifiziert werden.` });
+		await db.delete(t.spiel).where(eq(t.spiel.gruppeId, g.id));
+		await db.delete(t.gruppeMannschaft).where(and(eq(t.gruppeMannschaft.gruppeId, g.id), eq(t.gruppeMannschaft.mannschaftId, mId)));
+		await spielplanErzeugen(rundeId);
+		await protokoll('mannschaft.entfernen', `Mannschaft aus ${g.name} entfernt`);
+		return { ok: 'Mannschaft entfernt, Spielplan neu erzeugt.' };
+	},
+
+	spielplan: async ({ params }) => {
+		await spielplanErzeugen(Number(params.id));
+		await protokoll('spielplan.neu', 'Spielplan und Zeitplan neu erzeugt');
+		return { ok: 'Spielplan und Zeitplan neu erzeugt.' };
+	}
+};
