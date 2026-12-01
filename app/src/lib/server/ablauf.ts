@@ -70,12 +70,22 @@ export async function verschieben(rundeId: number, feld: number, ids: number[]) 
 		throw new AblaufFehler('Der Zeitplan hat sich inzwischen geändert – bitte neu laden.');
 	felder[feld - 1] = [...liste.filter((x) => gespielt(x.s)), ...(neu as typeof offen)];
 
-	// Plan neu rechnen: gespielte Spiele zählen hier mit ihrer Planzeit (Verspätungen zeigt die Prognose)
-	const plan = ablaufBerechnen(eingabe(r, felder, (s, g) => (gespielt(s) ? { start: s.start, ende: s.start + dauer(g) } : undefined), false));
-	const n = await speichern(r, plan);
+	const n = await speichern(r, planNachReihenfolge(r, felder));
+	// ab jetzt bei Änderungen an Zeiten und Pausen die Reihenfolge behalten
+	await (await getDb()).update(t.runde).set({ manuellSortiert: true }).where(eq(t.runde.id, rundeId));
 	await protokoll('zeitplan.verschieben', `Zeitplan${r.felder > 1 ? ` Feld ${feld}` : ''} umgestellt (${n} Spiele mit neuer Zeit)`, { rundeId, feld, ids });
 	senden(rundeId, { typ: 'stand' });
 	return n;
+}
+
+/** Planzeiten für eine feste Reihenfolge je Feld: gespielte Spiele zählen mit ihrer Planzeit (Verspätungen zeigt die Prognose). */
+function planNachReihenfolge(r: RundeDetail, felder: ReturnType<typeof reihenfolge>) {
+	return ablaufBerechnen(eingabe(r, felder, (s, g) => (gespielt(s) ? { start: s.start, ende: s.start + dauer(g) } : undefined), false));
+}
+
+/** Nur die Zeiten neu rechnen, Reihenfolge und Felder bleiben (nach Änderungen an Beginn, Pausen, Spielzeit …). */
+export async function zeitenBehalten(r: RundeDetail) {
+	return speichern(r, planNachReihenfolge(r, reihenfolge(r)));
 }
 
 /** Planzeiten der offenen Spiele auf die aktuelle Prognose setzen (z. B. für neue Aushänge). */

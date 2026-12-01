@@ -1,0 +1,1 @@
+ALTER TABLE "runde" ADD COLUMN "manuell_sortiert" boolean DEFAULT false NOT NULL;

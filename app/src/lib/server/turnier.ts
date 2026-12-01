@@ -36,10 +36,10 @@ export async function ladeRunde(rundeId: number, dbIn?: Db) {
 export type RundeDetail = NonNullable<Awaited<ReturnType<typeof ladeRunde>>>;
 
 /** Erzeugt für alle Gruppen ohne beendete Spiele den Spielplan neu und berechnet danach den Zeitplan. */
-export async function spielplanErzeugen(rundeId: number, dbIn?: Db) {
+export async function spielplanErzeugen(rundeId: number, dbIn?: Db): Promise<boolean> {
 	const db = await D(dbIn);
 	const r = await ladeRunde(rundeId, db);
-	if (!r) return;
+	if (!r) return false;
 	for (const g of r.gruppen) {
 		if (g.spiele.some((s) => s.status !== 'geplant')) continue;
 		await db.delete(t.spiel).where(eq(t.spiel.gruppeId, g.id));
@@ -48,14 +48,26 @@ export async function spielplanErzeugen(rundeId: number, dbIn?: Db) {
 		if (paare.length)
 			await db.insert(t.spiel).values(paare.map((p, i) => ({ gruppeId: g.id, nr: i + 1, heimId: p.heim, gastId: p.gast })));
 	}
-	await zeitplanBerechnen(rundeId, db);
+	return zeitplanBerechnen(rundeId, db, 'neu');
 }
 
-/** Berechnet Feld und Anfangszeit aller offenen Spiele; beendete und laufende Spiele bleiben fix. */
-export async function zeitplanBerechnen(rundeId: number, dbIn?: Db) {
+/**
+ * Berechnet Feld und Anfangszeit aller offenen Spiele; beendete und laufende Spiele bleiben fix.
+ * art „zeiten“: Ist die Reihenfolge von Hand angepasst, bleibt sie – nur die Zeiten werden neu gerechnet
+ *               (für Änderungen an Beginn, Pausen, Spielzeiten, gelöschten Gruppen).
+ * art „neu“:    Automatisch neu planen (neue Spiele, Feldanzahl, Feld einer Gruppe, Wechsel, Gruppenreihenfolge).
+ * Rückgabe: true, wenn dabei eine von Hand angepasste Reihenfolge ersetzt wurde.
+ */
+export async function zeitplanBerechnen(rundeId: number, dbIn?: Db, art: 'neu' | 'zeiten' = 'neu'): Promise<boolean> {
 	const db = await D(dbIn);
 	const r = await ladeRunde(rundeId, db);
-	if (!r) return;
+	if (!r) return false;
+	if (r.manuellSortiert && art === 'zeiten') {
+		const { zeitenBehalten } = await import('./ablauf.ts');
+		await zeitenBehalten(r);
+		return false;
+	}
+	if (r.manuellSortiert) await db.update(t.runde).set({ manuellSortiert: false }).where(eq(t.runde.id, rundeId));
 	const gruppen: ZGruppe[] = r.gruppen.map((g) => ({
 		id: g.id,
 		reihenfolge: g.reihenfolge,
@@ -90,7 +102,11 @@ export async function zeitplanBerechnen(rundeId: number, dbIn?: Db) {
 		if (s?.fix) continue;
 		await db.update(t.spiel).set({ feld: p.feld, start: p.start }).where(eq(t.spiel.id, id));
 	}
+	return r.manuellSortiert;
 }
+
+/** Zusatz für Rückmeldungen, wenn eine von Hand angepasste Reihenfolge neu geplant wurde. */
+export const hinweisNeuGeplant = (ersetzt: boolean) => (ersetzt ? ' Die von Hand angepasste Reihenfolge im Zeitplan wurde dabei neu geplant.' : '');
 
 /** Gruppen einer Runde neu durchnummerieren (0, 1, 2 …). */
 export async function reihenfolgeNormalisieren(rundeId: number) {

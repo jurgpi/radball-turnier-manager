@@ -18,6 +18,7 @@
 		<span class="sp"></span>
 		<a class="btn" href="/runden/{r.id}/spielplan">Spielplan</a>
 		<a class="btn" href="/runden/{r.id}/tabellen">Tabellen</a>
+		<a class="btn p" href="/runden/{r.id}/leitung">Turnierleitung</a>
 		<a class="btn" href="/runden/{r.id}/zeitplan">Zeitplan</a>
 		<a class="btn" href="/runden/{r.id}/druck">Druck</a>
 		<a class="btn" href="/runden/{r.id}/gericht">Wettkampfgericht</a>

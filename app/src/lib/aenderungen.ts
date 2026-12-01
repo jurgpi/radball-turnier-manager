@@ -6,6 +6,16 @@ export type Aenderung = { version: string; datum: string; titel: string; punkte:
 
 export const AENDERUNGEN: Aenderung[] = [
 	{
+		version: '0.14.0',
+		datum: '2026-12-01',
+		titel: 'Turnierleitung und stabiler Zeitplan',
+		punkte: [
+			'Turnierleitungs-Übersicht: alle Felder mit laufendem Spiel, Uhr, Verzug und nächsten Spielen, Fortschritt je Gruppe, letzte Ereignisse, „Plan an Verspätung anpassen“',
+			'Von Hand angepasste Reihenfolge im Zeitplan bleibt bei Änderungen an Beginn, Pausen und Spielzeiten erhalten; nur neue Spiele, Feldanzahl, Feld einer Gruppe, Wechsel und Gruppenreihenfolge planen neu (mit Hinweis)',
+			'Zeitplan-Seite: Hinweis „Reihenfolge von Hand angepasst“ und Knopf „Automatisch neu planen“'
+		]
+	},
+	{
 		version: '0.13.0',
 		datum: '2026-12-01',
 		titel: 'Gesamtwertung über die Runden',

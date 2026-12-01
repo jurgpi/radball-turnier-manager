@@ -35,7 +35,9 @@ export const runde = pgTable('runde', {
 	/** Pause in Minuten, wenn auf einem Feld die Gruppe wechselt. */
 	pauseGruppenwechsel: integer('pause_gruppenwechsel').notNull().default(5),
 	/** Tore für die siegreiche Mannschaft bei Nichtantreten. */
-	toreNichtantreten: integer('tore_nichtantreten').notNull().default(5)
+	toreNichtantreten: integer('tore_nichtantreten').notNull().default(5),
+	/** Reihenfolge im Zeitplan wurde von Hand angepasst – dann bei Änderungen nur die Zeiten neu rechnen */
+	manuellSortiert: boolean('manuell_sortiert').notNull().default(false)
 });
 
 /** Feste Pausen, die auf allen Feldern gelten (z. B. Mittagspause). */

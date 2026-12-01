@@ -121,6 +121,16 @@
 	</div>
 	{#if form?.fehler}<p class="err" role="alert">{form.fehler}</p>{/if}
 	{#if form?.ok}<p class="pill l" role="status">{form.ok}</p>{/if}
+	{#if data.runde.manuell}
+		<div class="manuell">
+			<span><b>Reihenfolge von Hand angepasst.</b> Bei Änderungen an Beginn, Pausen oder Spielzeiten bleibt sie erhalten, nur die Zeiten werden neu gerechnet. Neue Spiele, eine andere Feldanzahl oder Gruppenreihenfolge planen automatisch neu.</span>
+			{#if data.darfPlanen}
+				<form method="POST" action="?/neuPlanen" use:enhance={({ cancel }) => { if (!confirm('Die von Hand angepasste Reihenfolge verwerfen und den Zeitplan automatisch neu planen?')) cancel(); }}>
+					<button class="sm">Automatisch neu planen</button>
+				</form>
+			{/if}
+		</div>
+	{/if}
 	<p class="sub">
 		<b>Plan</b> = ausgehängte Zeit · <b>Neu</b> = voraussichtlich, aus Anpfiff, Abpfiff und laufender Uhr.
 		{#if data.darfPlanen}Offene Spiele am Griff <span aria-hidden="true">⠿</span> ziehen oder mit ↑ ↓ verschieben – die Zeiten werden danach neu geplant.{/if}
@@ -196,6 +206,8 @@
 </div>
 
 <style>
+	.manuell { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; background: var(--en-h); border-radius: 8px; padding: 10px 12px; font-size: 14px; }
+	.manuell span { flex: 1; min-width: 260px; }
 	.felder { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); }
 	.felder.eins { grid-template-columns: minmax(0, 760px); }
 	.liste { display: grid; grid-template-columns: 34px auto auto minmax(0, 1fr) auto; column-gap: 10px; align-items: center; }

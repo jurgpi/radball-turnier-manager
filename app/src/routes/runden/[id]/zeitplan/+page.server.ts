@@ -2,7 +2,8 @@ import { error, fail } from '@sveltejs/kit';
 import { darf } from '#lib/rollen.ts';
 import { dauer, hhmm } from '#lib/domain/zeitplan.ts';
 import { AblaufFehler, planAnpassen, prognose, reihenfolge, verschieben } from '#lib/server/ablauf.ts';
-import { ladeRunde } from '#lib/server/turnier.ts';
+import { ladeRunde, protokoll, zeitplanBerechnen } from '#lib/server/turnier.ts';
+import { senden } from '#lib/server/live.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ params, locals }) => {
@@ -28,7 +29,7 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 	}));
 	const gestrichen = r.gruppen.flatMap((g) => g.spiele.filter((s) => s.gestrichen || s.nichtAngetreten).map((s) => ({ id: s.id, gruppe: g.name, nr: s.nr })));
 	return {
-		runde: { id: r.id, nr: r.nr, ort: r.ort, felder: r.felder, beginn: r.beginn },
+		runde: { id: r.id, nr: r.nr, ort: r.ort, felder: r.felder, beginn: r.beginn, manuell: r.manuellSortiert },
 		felder,
 		pausen: r.pausen.map((p) => ({ beginn: hhmm(p.beginn), dauer: p.dauer, name: p.bezeichnung })),
 		gestrichen,
@@ -48,6 +49,14 @@ export const actions: Actions = {
 			if (e instanceof AblaufFehler) return fail(409, { fehler: e.message });
 			throw e;
 		}
+	},
+	// von Hand angepasste Reihenfolge verwerfen und automatisch neu planen
+	neuPlanen: async ({ params }) => {
+		const rundeId = Number(params.id);
+		await zeitplanBerechnen(rundeId, undefined, 'neu');
+		await protokoll('zeitplan.neu', 'Zeitplan automatisch neu geplant (manuelle Reihenfolge verworfen)', { rundeId });
+		senden(rundeId, { typ: 'stand' });
+		return { ok: 'Zeitplan automatisch neu geplant.' };
 	},
 	anpassen: async ({ params }) => {
 		const n = await planAnpassen(Number(params.id));
