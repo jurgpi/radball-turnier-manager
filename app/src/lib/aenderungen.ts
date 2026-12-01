@@ -6,6 +6,16 @@ export type Aenderung = { version: string; datum: string; titel: string; punkte:
 
 export const AENDERUNGEN: Aenderung[] = [
 	{
+		version: '0.15.0',
+		datum: '2026-12-01',
+		titel: 'Erinnerungen und Installer zum Herunterladen',
+		punkte: [
+			'Fan-App: Erinnerung 10 Minuten vor dem Spiel der Lieblingsmannschaft, auch bei geschlossener App (Web Push; am iPhone, wenn die App am Home-Bildschirm liegt)',
+			'Der Server prüft jede Minute die Spiele des heutigen Turniertags samt Verspätung und schickt je Gerät und Spiel eine Erinnerung',
+			'Installer des Hallen-Laptops wird bei jedem Versions-Tag auf GitHub gebaut; Download unter Version → Herunterladen'
+		]
+	},
+	{
 		version: '0.14.0',
 		datum: '2026-12-01',
 		titel: 'Turnierleitung und stabiler Zeitplan',

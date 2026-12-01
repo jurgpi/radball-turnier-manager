@@ -1,0 +1,45 @@
+# Baut den Installer „Radball Hallen-Laptop“ auf einem Windows-Rechner und hängt ihn an ein GitHub-Release.
+# Auslöser: ein Versions-Tag (z. B. v0.15.0) oder von Hand („Run workflow“).
+# Download dann unter https://github.com/<repo>/releases/latest
+name: Hallen-Laptop bauen
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  installer:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Abhängigkeiten der App
+        working-directory: app
+        run: npm ci --no-audit --no-fund
+      - name: Abhängigkeiten des Windows-Programms
+        working-directory: laptop
+        run: npm ci --no-audit --no-fund
+      - name: Installer bauen
+        shell: pwsh
+        run: ./tools/laptop-bauen.ps1
+      - name: Version lesen
+        id: v
+        shell: pwsh
+        run: echo "version=$((Get-Content app/package.json -Raw | ConvertFrom-Json).version)" >> $env:GITHUB_OUTPUT
+      - name: Release mit Installer
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_type == 'tag' && github.ref_name || format('v{0}', steps.v.outputs.version) }}
+          name: Radball Turniermanager ${{ steps.v.outputs.version }}
+          body: |
+            Installer für den Hallen-Laptop (Windows): „Radball Hallen-Laptop Setup ${{ steps.v.outputs.version }}.exe“ herunterladen und ausführen.
+            Der Installer ist nicht signiert – Windows warnt daher („Weitere Informationen → Trotzdem ausführen“).
+            Beim ersten Start Server-Adresse und Sync-Schlüssel eingeben. Anleitung: docs/betrieb.md, Abschnitt „Hallen-Laptop“.
+          files: laptop/dist/*.exe
+          fail_on_unmatched_files: true

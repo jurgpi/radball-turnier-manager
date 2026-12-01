@@ -15,7 +15,7 @@ function benoetigt(e: RequestEvent): Recht | null {
 	if (route === null) return null; // unbekannte Pfade → 404 durch SvelteKit
 	if (route === '/auth/halle') return 'ansehen'; // Server: Anmeldung für den Hallen-Laptop bestätigen (nur angemeldet)
 	if (route.startsWith('/login') || route.startsWith('/auth') || route === '/logout') return null;
-	const oeffentlich = ['/runden/[id]/tafel', '/runden/[id]/tabellen', '/runden/[id]/info', '/runden/[id]/fan', '/runden/[id]/fan/manifest.webmanifest', '/runden/[id]/qr.svg', '/api/runden/[id]/live', '/api/version', '/api/sync/daten', '/api/sync/hoch', '/halle'];
+	const oeffentlich = ['/runden/[id]/tafel', '/runden/[id]/tabellen', '/runden/[id]/info', '/runden/[id]/fan', '/runden/[id]/fan/manifest.webmanifest', '/runden/[id]/qr.svg', '/api/runden/[id]/live', '/api/version', '/api/sync/daten', '/api/sync/hoch', '/halle', '/api/push'];
 	if (oeffentlich.includes(route)) return null;
 	if (route === '/runden/[id]/gericht' || route === '/api/spiele/[id]') return 'gericht';
 	if (route === '/runden/[id]/spielplan') return schreibt ? 'ergebnisse' : 'ansehen';
@@ -48,6 +48,7 @@ const bleibtLokal = (route: string | null) => !route || route.startsWith('/login
 
 export const init: ServerInit = async () => {
 	if (istHalle()) (await import('#lib/server/halle.ts')).halleStarten();
+	else (await import('#lib/server/push.ts')).pushStarten(); // Erinnerungen der Fan-App (nur am Server)
 };
 
 export const handle: Handle = async ({ event, resolve }) => {

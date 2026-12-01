@@ -200,6 +200,32 @@ export const ereignis = pgTable('ereignis', {
 	offen: boolean('offen').notNull().default(false)
 });
 
+/** Fan-App: Erinnerung 10 Minuten vor dem Spiel der Lieblingsmannschaften (Web Push). Nur die anonyme Push-Adresse des Geräts. */
+export const pushAbo = pgTable('push_abo', {
+	id: serial('id').primaryKey(),
+	endpoint: text('endpoint').notNull().unique(),
+	p256dh: text('p256dh').notNull(),
+	auth: text('auth').notNull(),
+	/** Mannschafts-Ids der Favoriten auf diesem Gerät */
+	mannschaften: jsonb('mannschaften').$type<number[]>().notNull().default([]),
+	geaendert: timestamp('geaendert', { withTimezone: true }).notNull().defaultNow()
+});
+
+/** Welche Erinnerung ist schon verschickt (je Gerät und Spiel nur einmal)? */
+export const pushGesendet = pgTable(
+	'push_gesendet',
+	{
+		aboId: integer('abo_id')
+			.notNull()
+			.references(() => pushAbo.id, { onDelete: 'cascade' }),
+		spielId: integer('spiel_id')
+			.notNull()
+			.references(() => spiel.id, { onDelete: 'cascade' }),
+		zeit: timestamp('zeit', { withTimezone: true }).notNull().defaultNow()
+	},
+	(t) => [primaryKey({ columns: [t.aboId, t.spielId] })]
+);
+
 export const bewerbRelations = relations(bewerb, ({ many }) => ({
 	runden: many(runde),
 	mannschaften: many(mannschaft)

@@ -20,6 +20,14 @@
 		{#if VERSION.commit.endsWith('+')}<p class="note">„+“: lokaler Stand mit noch nicht eingecheckten Änderungen.</p>{/if}
 	</div>
 
+	<div class="panel">
+		<div class="bar">
+			<span><b>Hallen-Laptop (Windows)</b><br /><small class="sub">Installer der neuesten Version – nicht signiert, Windows warnt daher einmal.</small></span>
+			<span class="sp"></span>
+			<a class="btn p" href="{REPO}/releases/latest" target="_blank" rel="noopener">Herunterladen ↗</a>
+		</div>
+	</div>
+
 	<h2>Änderungen</h2>
 	{#each AENDERUNGEN as a (a.version)}
 		<section class="panel" class:aktuell={a.version === VERSION.nummer}>

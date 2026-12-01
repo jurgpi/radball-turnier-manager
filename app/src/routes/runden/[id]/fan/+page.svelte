@@ -57,7 +57,12 @@
 		};
 		addEventListener('beforeinstallprompt', vorschlag);
 		addEventListener('appinstalled', () => (installiert = true));
-		if ('serviceWorker' in navigator) navigator.serviceWorker.register('/fan-sw.js', { scope: '/runden/' }).catch(() => {});
+		if ('serviceWorker' in navigator)
+			navigator.serviceWorker
+				.register('/fan-sw.js', { scope: '/runden/' })
+				.then(() => erinnerungPruefen())
+				.catch(() => (erinnerung = 'nicht-moeglich'));
+		else erinnerung = 'nicht-moeglich';
 		return () => removeEventListener('beforeinstallprompt', vorschlag);
 	});
 	onDestroy(() => {
@@ -77,6 +82,63 @@
 	function favUmschalten(id: number) {
 		favoriten = istFav(id) ? favoriten.filter((x) => x !== id) : [...favoriten, id];
 		schreib('radball-favoriten', favoriten);
+		if (erinnerung === 'an') void erinnerungMelden(); // Server kennt dann die neuen Favoriten
+	}
+
+	// ---------- Erinnerung 10 Minuten vor dem Spiel (Web Push) ----------
+	// aus | an | nicht-moeglich (Browser kann es nicht) | verweigert (Benachrichtigungen blockiert) | nicht-eingerichtet (Server)
+	let erinnerung = $state<'aus' | 'an' | 'nicht-moeglich' | 'verweigert' | 'nicht-eingerichtet' | 'laedt'>('aus');
+	let erinnerungFehler = $state('');
+	const pushMoeglich = () => typeof window !== 'undefined' && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+	const schluesselBytes = (b64: string) => {
+		const s = atob((b64 + '='.repeat((4 - (b64.length % 4)) % 4)).replace(/-/g, '+').replace(/_/g, '/'));
+		return Uint8Array.from(s, (c) => c.charCodeAt(0));
+	};
+	async function erinnerungMelden(abo?: PushSubscription | null) {
+		const reg = await navigator.serviceWorker.ready;
+		const a = abo ?? (await reg.pushManager.getSubscription());
+		if (!a) return;
+		await fetch('/api/push', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ abo: a.toJSON(), mannschaften: favoriten }) });
+	}
+	async function erinnerungUmschalten() {
+		erinnerungFehler = '';
+		if (erinnerung === 'an') {
+			erinnerung = 'laedt';
+			const abo = await (await navigator.serviceWorker.ready).pushManager.getSubscription();
+			if (abo) {
+				await fetch('/api/push', { method: 'DELETE', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ endpoint: abo.endpoint }) });
+				await abo.unsubscribe();
+			}
+			erinnerung = 'aus';
+			return;
+		}
+		if (!pushMoeglich()) return void (erinnerung = 'nicht-moeglich');
+		erinnerung = 'laedt';
+		try {
+			const r = await fetch('/api/push');
+			if (!r.ok) return void (erinnerung = 'nicht-eingerichtet');
+			const { schluessel } = (await r.json()) as { schluessel: string };
+			if ((await Notification.requestPermission()) !== 'granted') return void (erinnerung = 'verweigert');
+			const reg = await navigator.serviceWorker.ready;
+			const abo = (await reg.pushManager.getSubscription()) ?? (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: schluesselBytes(schluessel) }));
+			await erinnerungMelden(abo);
+			erinnerung = 'an';
+		} catch (e) {
+			erinnerung = 'aus';
+			erinnerungFehler = `Erinnerung konnte nicht eingeschaltet werden (${(e as Error).message}).`;
+		}
+	}
+	async function erinnerungPruefen() {
+		if (!pushMoeglich()) return void (erinnerung = 'nicht-moeglich');
+		if (Notification.permission === 'denied') return void (erinnerung = 'verweigert');
+		try {
+			const reg = await navigator.serviceWorker.getRegistration('/runden/');
+			const abo = await reg?.pushManager.getSubscription();
+			erinnerung = abo ? 'an' : 'aus';
+			if (abo) void erinnerungMelden(abo); // Favoriten am Server auffrischen
+		} catch {
+			erinnerung = 'aus';
+		}
 	}
 	const jetztMin = $derived(minutenWien(z.jetzt));
 	const mehrFelder = $derived((stand?.runde.felder ?? 1) > 1);
@@ -243,6 +305,23 @@
 			{/if}
 		{:else}
 			<p class="sub">Tippe auf den Stern, um einer Mannschaft zu folgen. Die Auswahl bleibt auf diesem Gerät gespeichert.</p>
+			<div class="karte erinnerung">
+				<div class="zeile">
+					<span><b>Erinnerung 10 Minuten vor dem Spiel</b><small>für deine Favoriten – auch wenn die App geschlossen ist</small></span>
+					{#if erinnerung === 'an' || erinnerung === 'aus' || erinnerung === 'laedt'}
+						<button class="sm" class:p={erinnerung === 'aus'} disabled={erinnerung === 'laedt'} onclick={erinnerungUmschalten} aria-pressed={erinnerung === 'an'}>
+							{erinnerung === 'an' ? 'Ausschalten' : erinnerung === 'laedt' ? '…' : 'Einschalten'}
+						</button>
+					{/if}
+				</div>
+				{#if erinnerung === 'an'}<small class="ok">Eingeschaltet{favoriten.length ? '' : ' – wähle unten noch eine Mannschaft'}.</small>{/if}
+				{#if erinnerung === 'verweigert'}<small>Benachrichtigungen sind für diese Seite blockiert. In den Einstellungen des Browsers bzw. des Handys erlauben.</small>{/if}
+				{#if erinnerung === 'nicht-eingerichtet'}<small>Auf diesem Server sind Erinnerungen noch nicht eingerichtet.</small>{/if}
+				{#if erinnerung === 'nicht-moeglich'}
+					<small>{ios && !installiert ? 'Auf dem iPhone geht das, sobald die App auf dem Home-Bildschirm liegt (Teilen → „Zum Home-Bildschirm“).' : 'Dieser Browser unterstützt keine Erinnerungen.'}</small>
+				{/if}
+				{#if erinnerungFehler}<small class="fehler">{erinnerungFehler}</small>{/if}
+			</div>
 			{#each stand.gruppen as g (g.id)}
 				<h3>{g.name}</h3>
 				{#each g.mannschaften as m (m.id)}
@@ -309,6 +388,13 @@
 	.runde { display: flex; justify-content: space-between; padding: 12px; border-radius: 10px; background: var(--fl); color: var(--fg); text-decoration: none; }
 	.runde.aktuell { outline: 2px solid var(--en); }
 	.team { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--line); padding: 2px 0; }
+	.erinnerung { gap: 6px; }
+	.erinnerung .zeile { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+	.erinnerung .zeile span { display: flex; flex-direction: column; }
+	.erinnerung small { color: var(--grau); font-size: 12px; }
+	.erinnerung small.ok { color: var(--ok); }
+	.erinnerung small.fehler { color: var(--bad); }
+	.erinnerung button { min-height: 40px; white-space: nowrap; }
 	.fuss { text-align: center; color: var(--grau); font-size: 13px; }
 	.leiste { position: fixed; bottom: 0; left: 50%; transform: translateX(-50%); width: 100%; max-width: 560px; display: grid; grid-template-columns: repeat(5, 1fr); background: var(--bg); border-top: 1px solid var(--line); /* iPhone: knapp über dem Wischbalken (Home-Indikator) – nicht den ganzen Sicherheitsbereich */ padding-bottom: max(4px, calc(env(safe-area-inset-bottom) - 18px)); z-index: 3; }
 	.leiste button { border: 0; border-radius: 0; background: transparent; flex-direction: column; gap: 2px; padding: 8px 0 6px; font-size: 11px; color: var(--grau); justify-content: center; min-height: 56px; }

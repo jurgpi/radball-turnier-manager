@@ -72,6 +72,16 @@ Ohne Anmeldung offen: Anzeigetafel, Tabellen, Live-Strom. Alles andere braucht e
 
 Lokal (Entwicklung) gibt es auf `/login` zusätzlich eine Test-Anmeldung je Rolle ohne Google. Für Google lokal die Umgebungsvariablen `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` und `ADMIN_EMAILS` vor dem Start von `npm run dev` in der Shell setzen.
 
+## Erinnerungen der Fan-App (Web Push)
+
+Fans schalten in der Fan-App unter **Teams** „Erinnerung 10 Minuten vor dem Spiel“ ein. Der Server prüft jede Minute die Spiele des **heutigen** Turniertags (mit Prognose, also inklusive Verspätung) und schickt je Gerät und Spiel eine Benachrichtigung – auch bei geschlossener App. Android/Chrome: direkt im Browser; iPhone: nur wenn die App auf dem Home-Bildschirm liegt (iOS 16.4 oder neuer). Gespeichert wird nur die anonyme Push-Adresse des Geräts und die Mannschafts-Ids der Favoriten.
+
+**Einmalig einrichten** – erzeugt das Schlüsselpaar (VAPID) und legt es in Azure ab (`VAPID_PUBLIC`, Secret `vapid-private`, `VAPID_SUBJECT`):
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\azure-push-schluessel.ps1
+```
+Ein neues Schlüsselpaar macht alle bisherigen Anmeldungen ungültig (Fans müssen die Erinnerung neu einschalten). Am Hallen-Laptop gibt es keine Erinnerungen – sie kommen immer vom Server.
+
 ## App aktualisieren
 
 Jeder Push auf `main` mit Änderungen unter `app/` baut ein neues Image (`:latest` und `:<commit>`). Danach die App auf dieses Image umstellen:
@@ -107,7 +117,7 @@ Der Server bleibt die Zentrale. Der Laptop in der Halle ist für die Geräte im 
    powershell -ExecutionPolicy Bypass -File tools\azure-sync-schluessel.ps1
    ```
    Erneut ausführen erzeugt einen neuen Schlüssel; danach alle Laptops neu einstellen.
-2. **Programm bauen** (Installer unter `laptop\dist\Radball Hallen-Laptop Setup <Version>.exe`):
+2. **Installer holen** – am Laptop direkt herunterladen: https://github.com/jurgpi/radball-turnier-manager/releases/latest (auch in der App unter **Version → Herunterladen**). GitHub baut ihn bei jedem Versions-Tag (`git tag v0.15.0 && git push origin v0.15.0`, Workflow „Hallen-Laptop bauen“). Lokal bauen geht weiterhin:
    ```powershell
    powershell -ExecutionPolicy Bypass -File tools\laptop-bauen.ps1
    ```

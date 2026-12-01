@@ -4,6 +4,38 @@
 const CACHE = 'radball-fan-v1';
 
 self.addEventListener('install', () => self.skipWaiting());
+
+// Erinnerung 10 Minuten vor dem Spiel der Lieblingsmannschaft (vom Server per Web Push)
+self.addEventListener('push', (e) => {
+	let d = {};
+	try {
+		d = e.data ? e.data.json() : {};
+	} catch {
+		d = { title: e.data?.text() ?? 'Radball' };
+	}
+	e.waitUntil(
+		self.registration.showNotification(d.title || 'Radball', {
+			body: d.body || '',
+			tag: d.tag,
+			icon: '/icon-192.png',
+			badge: '/icon-192.png',
+			data: { url: d.url || '/' }
+		})
+	);
+});
+
+// Tippen auf die Erinnerung öffnet die Fan-App (oder holt ein offenes Fenster nach vorne)
+self.addEventListener('notificationclick', (e) => {
+	e.notification.close();
+	const ziel = new URL(e.notification.data?.url || '/', self.location.origin).href;
+	e.waitUntil(
+		(async () => {
+			for (const c of await self.clients.matchAll({ type: 'window', includeUncontrolled: true }))
+				if (c.url.startsWith(ziel) && 'focus' in c) return c.focus();
+			return self.clients.openWindow(ziel);
+		})()
+	);
+});
 self.addEventListener('activate', (e) => {
 	e.waitUntil(
 		(async () => {

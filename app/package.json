@@ -1,6 +1,6 @@
 {
 	"name": "radball-turniermanager",
-	"version": "0.14.0",
+	"version": "0.15.0",
 	"private": true,
 	"type": "module",
 	"imports": {
@@ -23,6 +23,7 @@
 		"@sveltejs/vite-plugin-svelte": "^7.3.1",
 		"@types/node": "^24.19.4",
 		"@types/qrcode": "^1.5.6",
+		"@types/web-push": "^3.6.4",
 		"drizzle-kit": "^0.31.11",
 		"svelte": "^5.57.3",
 		"svelte-check": "^4.7.8",
@@ -34,7 +35,8 @@
 		"@electric-sql/pglite": "^0.6.1",
 		"drizzle-orm": "^0.45.4",
 		"postgres": "^3.4.10",
-		"qrcode": "^1.5.4"
+		"qrcode": "^1.5.4",
+		"web-push": "^3.6.7"
 	},
 	"allowScripts": {
 		"esbuild@0.18.20": true,
