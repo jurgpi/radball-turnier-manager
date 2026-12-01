@@ -101,6 +101,13 @@
 		{/if}
 	</div>
 	{#if fehler}<p class="err" role="alert">{fehler}</p>{/if}
+	{#if stand?.halle && !stand.halle.online}
+		<p class="offline" role="status">
+			<b>Ohne Internet</b> – Eingaben werden am Hallen-Laptop gespeichert und an den Server übertragen, sobald er wieder erreichbar ist{stand.halle.offen ? ` (${stand.halle.offen} ${stand.halle.offen === 1 ? 'Spiel wartet' : 'Spiele warten'})` : ''}.
+		</p>
+	{:else if stand?.halle?.offen}
+		<p class="pill n" role="status">Übertrage Änderungen aus der Halle …</p>
+	{/if}
 
 	{#if !stand}
 		<p class="sub">Verbinde …</p>
@@ -200,6 +207,7 @@
 </div>
 
 <style>
+	.offline { background: var(--warn-bg); color: var(--warn); border-radius: 8px; padding: 10px 12px; font-size: 14px; margin: 0; }
 	.sonderbox { width: 100%; border-top: 1px solid #2a3f6e; margin-top: 6px; padding-top: 12px; display: flex; flex-direction: column; gap: 8px; align-items: center; }
 	.sonderkopf { font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: #9dbef7; }
 	.sonder { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }

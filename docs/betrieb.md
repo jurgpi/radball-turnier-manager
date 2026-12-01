@@ -96,7 +96,7 @@ Der Server bleibt die Zentrale. Der Laptop in der Halle ist für die Geräte im 
 | Stufe | Inhalt | Stand |
 |---|---|---|
 | 1 – Spiegel (0.9.0) | Laptop holt alle 5 s und nach jeder Eingabe die Daten vom Server, hört bei offenen Runden live mit (Stand und Signale) und leitet Eingaben im Namen der angemeldeten Person an den Server weiter. Ohne Server: Eingabe wird abgelehnt, Anzeigen laufen mit dem letzten Stand weiter. | fertig |
-| 2 – Offline | Ohne Internet Eingaben am Laptop speichern (Uhr, Tore, Strafen, Ergebnisse, Korrekturen) und danach an den Server senden; je Spiel gewinnt der Stand aus der Halle, Konflikte ins Protokoll. | offen |
+| 2 – Offline (0.10.0) | Ohne Internet läuft der Spielbetrieb am Laptop weiter (Uhr mit Halbzeit/Spielende/Signalen, Tore, Strafen, Ergebnisse, Streichen, Nichtantreten). Planung, Benutzer und Disqualifikation nur mit Server. Danach überträgt der Laptop die geänderten Spiele (erkannt am Änderungszähler `rev`) samt Protokoll; je Spiel gewinnt die Halle, Konflikte stehen im Protokoll. Das Wettkampfgericht sieht „Ohne Internet“. | fertig |
 | 3 – Hallen-Anmeldung | PIN je Rolle als Notfall-Anmeldung zusätzlich zur Anmeldung über den Server. | offen |
 | 4 – Windows-Programm | Installation, Start-Symbol, Adresse für die Geräte im Hallen-WLAN. | offen |
 

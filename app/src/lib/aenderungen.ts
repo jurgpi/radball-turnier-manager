@@ -6,6 +6,18 @@ export type Aenderung = { version: string; datum: string; titel: string; punkte:
 
 export const AENDERUNGEN: Aenderung[] = [
 	{
+		version: '0.10.0',
+		datum: '2026-12-01',
+		titel: 'Hallen-Laptop, Stufe 2: ohne Internet',
+		punkte: [
+			'Ohne Internet läuft der Spielbetrieb am Laptop weiter (Uhr, Tore, Strafen, Ergebnisse, Streichen, Nichtantreten); der Laptop führt dann die Uhr',
+			'Sobald der Server erreichbar ist, überträgt der Laptop die geänderten Spiele und Protokolleinträge und übernimmt danach wieder den Stand des Servers',
+			'Je Spiel gewinnt der Stand aus der Halle; wurde es inzwischen auch online geändert, steht ein Konflikt im Protokoll',
+			'Hinweis am Wettkampfgericht, solange der Laptop ohne Server arbeitet',
+			'Änderungszähler je Spiel in der Datenbank'
+		]
+	},
+	{
 		version: '0.9.0',
 		datum: '2026-12-01',
 		titel: 'Hallen-Laptop, Stufe 1: Spiegel',

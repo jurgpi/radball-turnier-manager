@@ -5,7 +5,7 @@ import { darf, ROLLEN, istRolle, type Recht } from '#lib/rollen.ts';
 import { sitzungLesen, type Angemeldet } from '#lib/server/auth.ts';
 import { alsAkteur, SYSTEM } from '#lib/server/akteur.ts';
 import { getDb, schema as t } from '#lib/server/db/index.ts';
-import { istHalle } from '#lib/server/modus.ts';
+import { istHalle, istOnline } from '#lib/server/modus.ts';
 import { schluesselOk } from '#lib/server/sync.ts';
 
 // Welches Recht braucht eine Route? null = öffentlich (Anzeigetafel, Tabellen, Live-Strom, Anmeldung).
@@ -15,7 +15,7 @@ function benoetigt(e: RequestEvent): Recht | null {
 	if (route === null) return null; // unbekannte Pfade → 404 durch SvelteKit
 	if (route === '/auth/halle') return 'ansehen'; // Server: Anmeldung für den Hallen-Laptop bestätigen (nur angemeldet)
 	if (route.startsWith('/login') || route.startsWith('/auth') || route === '/logout') return null;
-	const oeffentlich = ['/runden/[id]/tafel', '/runden/[id]/tabellen', '/runden/[id]/info', '/runden/[id]/fan', '/runden/[id]/fan/manifest.webmanifest', '/runden/[id]/qr.svg', '/api/runden/[id]/live', '/api/version', '/api/sync/daten'];
+	const oeffentlich = ['/runden/[id]/tafel', '/runden/[id]/tabellen', '/runden/[id]/info', '/runden/[id]/fan', '/runden/[id]/fan/manifest.webmanifest', '/runden/[id]/qr.svg', '/api/runden/[id]/live', '/api/version', '/api/sync/daten', '/api/sync/hoch'];
 	if (oeffentlich.includes(route)) return null;
 	if (route === '/runden/[id]/gericht' || route === '/api/spiele/[id]') return 'gericht';
 	if (route === '/runden/[id]/spielplan') return schreibt ? 'ergebnisse' : 'ansehen';
@@ -63,8 +63,11 @@ export const handle: Handle = async ({ event, resolve }) => {
 		}
 	}
 	if (istHalle() && b && event.request.method !== 'GET' && event.request.method !== 'HEAD' && !bleibtLokal(event.route.id)) {
-		const { weiterleiten } = await import('#lib/server/halle.ts');
-		return weiterleiten(event.request, event.url, b.email);
+		const halle = await import('#lib/server/halle.ts');
+		// mit Internet: an den Server; ohne (oder wenn er gerade nicht antwortet): Spielbetrieb hier in der Halle
+		const antwort = istOnline() ? await halle.weiterleiten(event.request, event.url, b.email) : null;
+		if (antwort) return antwort;
+		if (!halle.offlineErlaubt(event.route.id, event.url)) return halle.offlineAbgelehnt(event.request, event.url);
 	}
 	return alsAkteur(b ? { name: b.name, rolle: b.rolle } : SYSTEM, () => resolve(event));
 };

@@ -5,8 +5,8 @@ import { tabelle, type Disqualifikation } from '#lib/domain/tabelle.ts';
 import { getDb, schema as t } from './db/index.ts';
 import { ladeRunde } from './turnier.ts';
 import { prognose } from './ablauf.ts';
-import { jetzt } from './modus.ts';
-import { asc, eq, inArray } from 'drizzle-orm';
+import { istHalle, istOnline, jetzt } from './modus.ts';
+import { asc, eq, inArray, ne, sql } from 'drizzle-orm';
 
 export type LiveNachricht =
 	| { typ: 'stand' }
@@ -111,7 +111,12 @@ export async function liveStand(rundeId: number) {
 		.from(t.runde)
 		.where(eq(t.runde.bewerbId, r.bewerbId))
 		.orderBy(asc(t.runde.nr));
+	// Hallen-Laptop: arbeitet er gerade ohne Server, und wie viele Spiele warten aufs Übertragen?
+	const halle = istHalle()
+		? { online: istOnline(), offen: (await db.select({ n: sql<number>`count(*)::int` }).from(t.spiel).where(ne(t.spiel.rev, t.spiel.basisRev)))[0]?.n ?? 0 }
+		: null;
 	return {
+		halle,
 		serverZeit: jetzt(), // am Laptop in Serverzeit, damit die Uhren gleich laufen
 		runde: { id: r.id, nr: r.nr, ort: r.ort, felder: r.felder, bewerb: r.bewerb.name, datum: r.datum, beginn: r.beginn },
 		felder,

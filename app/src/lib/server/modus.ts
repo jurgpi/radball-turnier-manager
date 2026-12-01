@@ -10,3 +10,8 @@ let versatz = 0;
 export const setzeZeitVersatz = (ms: number) => (versatz = ms);
 /** „Jetzt“ in Serverzeit – damit die Spieluhren am Laptop exakt wie am Server laufen. */
 export const jetzt = () => Date.now() + versatz;
+
+/** Laptop: ist der Server gerade erreichbar? (Am Server immer true.) Ohne Server arbeitet der Laptop selbstständig. */
+let online = true;
+export const istOnline = () => !istHalle() || online;
+export const setzeOnline = (wert: boolean) => (online = wert);

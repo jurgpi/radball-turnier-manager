@@ -117,6 +117,10 @@ export const spiel = pgTable('spiel', {
 	nichtAngetreten: text('nicht_angetreten'),
 	/** „dq“: gestrichen bzw. gewertet wegen einer Disqualifikation (wird beim Aufheben zurückgesetzt) */
 	wertung: text('wertung'),
+	/** Änderungszähler – zählt bei jeder Änderung am Spiel oder an seinen Ereignissen automatisch hoch (Datenbank-Trigger) */
+	rev: integer('rev').notNull().default(0),
+	/** nur Hallen-Laptop: Zähler beim letzten Abgleich mit dem Server; rev ≠ basisRev = in der Halle geändert */
+	basisRev: integer('basis_rev').notNull().default(0),
 	// Uhr (der Server hält den Stand, die Geräte rechnen nur hoch)
 	/** geplant | h1 | hp (Halbzeitpause) | h2 | ende */
 	phase: text('phase').notNull().default('geplant'),
@@ -179,7 +183,9 @@ export const ereignis = pgTable('ereignis', {
 	rolle: text('rolle').notNull().default(''),
 	typ: text('typ').notNull(),
 	text: text('text').notNull(),
-	daten: jsonb('daten')
+	daten: jsonb('daten'),
+	/** nur Hallen-Laptop: noch nicht an den Server übertragen */
+	offen: boolean('offen').notNull().default(false)
 });
 
 export const bewerbRelations = relations(bewerb, ({ many }) => ({

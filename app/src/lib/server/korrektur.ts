@@ -6,6 +6,7 @@ import { getDb, schema as t } from './db/index.ts';
 import { rundeVonSpiel, senden } from './live.ts';
 import { protokoll } from './turnier.ts';
 import { zeitgeberPlanen } from './uhr.ts';
+import { jetzt } from './modus.ts';
 
 export class KorrekturFehler extends Error {}
 
@@ -36,7 +37,7 @@ export async function streichen(spielId: number, gestrichen: boolean) {
 	if (gestrichen) {
 		if (s.gestrichen) throw new KorrekturFehler('Das Spiel ist schon gestrichen.');
 		const lief = s.status === 'laeuft';
-		await db.update(t.spiel).set({ gestrichen: true, ...(lief ? { ...UHR_AUS, status: 'beendet', abpfiff: Date.now() } : {}) }).where(eq(t.spiel.id, s.id));
+		await db.update(t.spiel).set({ gestrichen: true, ...(lief ? { ...UHR_AUS, status: 'beendet', abpfiff: jetzt() } : {}) }).where(eq(t.spiel.id, s.id));
 		await protokoll('korrektur.streichen', `${lief ? 'Abgebrochen und gestrichen' : 'Gestrichen'}: ${name(s)}`, { id: s.id });
 	} else {
 		if (!s.gestrichen) throw new KorrekturFehler('Das Spiel ist nicht gestrichen.');
@@ -132,7 +133,7 @@ export async function ergebnisSetzen(spielId: number, toreHeim: number, toreGast
 	const db = await getDb();
 	await db
 		.update(t.spiel)
-		.set({ toreHeim, toreGast, status: 'beendet', ...UHR_AUS, ...(s.status === 'laeuft' ? { abpfiff: Date.now() } : {}) })
+		.set({ toreHeim, toreGast, status: 'beendet', ...UHR_AUS, ...(s.status === 'laeuft' ? { abpfiff: jetzt() } : {}) })
 		.where(eq(t.spiel.id, s.id));
 	const vorher = s.status === 'beendet' ? ` (vorher ${s.toreHeim} : ${s.toreGast})` : '';
 	await protokoll('spiel.ergebnis', `Ergebnis ${name(s)}: ${toreHeim} : ${toreGast}${vorher}`, { id: s.id });

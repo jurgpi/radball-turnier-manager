@@ -4,7 +4,7 @@
 // - Läuft die 2. Halbzeit ab, bleibt die Uhr bei 00:00 stehen; „Spiel beenden“ bestätigt das Gericht.
 // Zeitgeber werden nach einem Neustart des Servers aus der Datenbank wiederhergestellt.
 import { akteur, UHR, type Akteur } from './akteur.ts';
-import { istHalle } from './modus.ts';
+import { istHalle, istOnline, jetzt as serverJetzt } from './modus.ts';
 import { and, desc, eq, isNotNull, or } from 'drizzle-orm';
 import { ablaufZeitpunkt, gelaufen, halbzeitMs, mmss, restzeit, type Phase, type UhrStand } from '#lib/domain/uhr.ts';
 import { getDb, schema as t } from './db/index.ts';
@@ -55,13 +55,18 @@ function zeitgeberLoeschen(id: number) {
 	zeitgeber.delete(id);
 }
 
+/** Hallen-Laptop: wieder online – ab jetzt führt der Server die Uhren. */
+export function alleZeitgeberStoppen() {
+	for (const id of [...zeitgeber.keys()]) zeitgeberLoeschen(id);
+}
+
 /** Plant Halbzeit-Ende bzw. Pausen-Hinweis neu. */
 export async function zeitgeberPlanen(spielId: number) {
 	zeitgeberLoeschen(spielId);
-	if (istHalle()) return; // am Hallen-Laptop führt der Server die Uhr (Halbzeit, Spielende, Signale)
+	if (istHalle() && istOnline()) return; // Laptop mit Internet: der Server führt die Uhr (Halbzeit, Spielende, Signale)
 	const s = await ladeSpiel(spielId);
 	const u = stand(s);
-	const jetzt = Date.now();
+	const jetzt = serverJetzt();
 	const liste: ReturnType<typeof setTimeout>[] = [];
 	const ablauf = ablaufZeitpunkt(u);
 	if (ablauf !== null) liste.push(setTimeout(() => void halbzeitAbgelaufen(spielId).catch(console.error), Math.max(0, ablauf - jetzt)));
@@ -88,7 +93,7 @@ async function halbzeitAbgelaufen(spielId: number) {
 	const s = await ladeSpiel(spielId);
 	const u = stand(s);
 	const ablauf = ablaufZeitpunkt(u);
-	if (ablauf === null || ablauf > Date.now() + 50) return; // inzwischen gestoppt oder korrigiert
+	if (ablauf === null || ablauf > serverJetzt() + 50) return; // inzwischen gestoppt oder korrigiert
 	if (u.phase === 'h1') {
 		await speichern(spielId, { phase: 'hp', gelaufenMs: 0, laeuftSeit: null, pauseSeit: ablauf });
 		await protokoll('uhr.halbzeit', `Halbzeit: ${name(s)}`, { spielId }, UHR);
@@ -107,7 +112,7 @@ export async function aktion(spielId: number, a: Aktion, wer: Akteur = akteur())
 	const s = await ladeSpiel(spielId);
 	if (s.status === 'beendet' && a.art !== 'hupe') throw new UhrFehler('Das Spiel ist bereits beendet.');
 	const u = stand(s);
-	const jetzt = Date.now();
+	const jetzt = serverJetzt();
 	const zeit = gelaufen(u, jetzt);
 	const halbzeit = u.phase === 'h2' ? 2 : 1;
 	let text = '';
@@ -204,7 +209,7 @@ export async function aktion(spielId: number, a: Aktion, wer: Akteur = akteur())
 
 /** Nach einem Serverstart: laufende Uhren und Pausen wieder überwachen. */
 export async function uhrenWiederaufnehmen() {
-	if (istHalle()) return;
+	if (istHalle() && istOnline()) return; // ohne Internet übernimmt der Laptop die Uhr
 	const db = await getDb();
 	const laufend = await db
 		.select({ id: t.spiel.id })
@@ -214,6 +219,6 @@ export async function uhrenWiederaufnehmen() {
 		await zeitgeberPlanen(s.id);
 		const u = stand(await ladeSpiel(s.id));
 		const ablauf = ablaufZeitpunkt(u);
-		if (ablauf !== null && ablauf <= Date.now()) await halbzeitAbgelaufen(s.id);
+		if (ablauf !== null && ablauf <= serverJetzt()) await halbzeitAbgelaufen(s.id);
 	}
 }

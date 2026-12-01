@@ -1,5 +1,6 @@
 // Datenbank-Funktionen rund um einen Turniertag: laden, Spielplan erzeugen, Zeitplan berechnen, protokollieren.
 import { akteur, type Akteur } from './akteur.ts';
+import { istHalle } from './modus.ts';
 import { and, asc, eq, inArray } from 'drizzle-orm';
 import { getDb, schema as t } from './db';
 
@@ -10,7 +11,8 @@ import { dauer, hhmm, planeZeitplan, type ZGruppe, type ZSpiel } from '#lib/doma
 
 export async function protokoll(typ: string, text: string, daten?: unknown, wer: Akteur = akteur()) {
 	const db = await getDb();
-	await db.insert(t.ereignis).values({ uid: crypto.randomUUID(), typ, text, daten: daten ?? null, benutzer: wer.name, rolle: wer.rolle });
+	// am Hallen-Laptop: Eintrag für den Server vormerken (wird beim nächsten Abgleich übertragen)
+	await db.insert(t.ereignis).values({ uid: crypto.randomUUID(), typ, text, daten: daten ?? null, benutzer: wer.name, rolle: wer.rolle, offen: istHalle() });
 }
 
 export async function ladeRunde(rundeId: number, dbIn?: Db) {
