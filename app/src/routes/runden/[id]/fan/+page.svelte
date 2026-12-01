@@ -234,6 +234,8 @@
 <style>
 	:global(body.fanapp .wrap > header) { display: none; }
 	:global(body.fanapp .wrap) { max-width: none; padding: 0; }
+	/* Versionsangabe über die Navigationsleiste setzen, damit sie „Teams“ nicht überdeckt */
+	:global(body.fanapp .version-ecke) { bottom: calc(62px + max(8px, env(safe-area-inset-bottom))); }
 	.app { max-width: 560px; margin: 0 auto; min-height: 100vh; display: flex; flex-direction: column; background: var(--bg); }
 	.kopf { position: sticky; top: 0; z-index: 2; background: #1f4d9a; color: #fff; padding: max(12px, env(safe-area-inset-top)) 16px 12px; display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 	.kopf div { display: flex; flex-direction: column; }
@@ -241,7 +243,7 @@
 	.kopf span { font-size: 13px; opacity: 0.9; }
 	.punkt { width: 10px; height: 10px; border-radius: 50%; background: #7bd3a0; flex: none; }
 	.punkt.weg { background: #ff8a7d; }
-	.inhalt { flex: 1; padding: 12px 16px calc(84px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 10px; }
+	.inhalt { flex: 1; padding: 12px max(16px, env(safe-area-inset-left)) calc(92px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-right)); display: flex; flex-direction: column; gap: 10px; }
 	h3 { margin-top: 8px; }
 	.karte { background: var(--fl); border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; border: 1px solid transparent; }
 	.karte.laeuft { border-color: var(--ok); }
@@ -273,7 +275,7 @@
 	.runde.aktuell { outline: 2px solid var(--en); }
 	.team { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--line); padding: 2px 0; }
 	.fuss { text-align: center; color: var(--grau); font-size: 13px; }
-	.leiste { position: fixed; bottom: 0; left: 50%; transform: translateX(-50%); width: 100%; max-width: 560px; display: grid; grid-template-columns: repeat(5, 1fr); background: var(--bg); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); z-index: 3; }
+	.leiste { position: fixed; bottom: 0; left: 50%; transform: translateX(-50%); width: 100%; max-width: 560px; display: grid; grid-template-columns: repeat(5, 1fr); background: var(--bg); border-top: 1px solid var(--line); /* iPhone: Abstand zum Wischbalken (Home-Indikator), mindestens 8 px */ padding-bottom: max(8px, env(safe-area-inset-bottom)); z-index: 3; }
 	.leiste button { border: 0; border-radius: 0; background: transparent; flex-direction: column; gap: 2px; padding: 8px 0 10px; font-size: 11px; color: var(--grau); justify-content: center; min-height: 56px; }
 	.leiste button span { font-size: 18px; }
 	.leiste button.an { color: var(--en); }

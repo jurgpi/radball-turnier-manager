@@ -6,6 +6,15 @@ export type Aenderung = { version: string; datum: string; titel: string; punkte:
 
 export const AENDERUNGEN: Aenderung[] = [
 	{
+		version: '0.11.2',
+		datum: '2026-12-01',
+		titel: 'Fan-App am iPhone',
+		punkte: [
+			'Navigationsleiste hält Abstand zum Wischbalken (iPhone-Home-Indikator), auch in der installierten App',
+			'Versionsangabe in der Fan-App über der Leiste statt darauf'
+		]
+	},
+	{
 		version: '0.11.1',
 		datum: '2026-12-01',
 		titel: 'Knöpfe einheitlich',

@@ -59,7 +59,7 @@
 	.version-ecke {
 		position: fixed;
 		right: 4px;
-		bottom: 1px;
+		bottom: max(1px, env(safe-area-inset-bottom));
 		z-index: 50;
 		font: 500 10px/1 var(--mono);
 		color: #8a94a8;
