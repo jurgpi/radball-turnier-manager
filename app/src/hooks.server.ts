@@ -2,7 +2,7 @@ import { error, json, redirect, type RequestEvent } from '@sveltejs/kit';
 import type { Handle, HandleServerError, ServerInit } from '@sveltejs/kit/hooks';
 import { and, eq } from 'drizzle-orm';
 import { darf, ROLLEN, istRolle, type Recht } from '#lib/rollen.ts';
-import { sitzungLesen, type Angemeldet } from '#lib/server/auth.ts';
+import { PIN_ROLLEN, sitzungLesen, type Angemeldet } from '#lib/server/auth.ts';
 import { alsAkteur, SYSTEM } from '#lib/server/akteur.ts';
 import { getDb, schema as t } from '#lib/server/db/index.ts';
 import { istHalle, istOnline } from '#lib/server/modus.ts';
@@ -28,7 +28,13 @@ async function akteurVomLaptop(e: RequestEvent): Promise<Angemeldet | null> {
 	const kopf = e.request.headers.get('x-radball-akteur');
 	if (!kopf || istHalle() || !schluesselOk(e.request.headers.get('authorization'))) return null;
 	try {
-		const { email } = JSON.parse(Buffer.from(kopf, 'base64url').toString('utf8')) as { email: string };
+		const p = JSON.parse(Buffer.from(kopf, 'base64url').toString('utf8')) as { email?: string; pin?: { name: string; rolle: string } };
+		// Notfall-Anmeldung mit Rollen-PIN am Laptop: Name und Rolle (nur PIN-Rollen, nie Administration)
+		if (p.pin) {
+			const name = String(p.pin.name ?? '').trim().slice(0, 40);
+			return name && (PIN_ROLLEN as readonly string[]).includes(p.pin.rolle) ? { id: 0, name: `${name} (PIN)`, email: '', rolle: p.pin.rolle, pin: true } : null;
+		}
+		const email = String(p.email ?? '');
 		const db = await getDb();
 		const b = await db.query.benutzer.findFirst({ where: and(eq(t.benutzer.email, String(email).toLowerCase()), eq(t.benutzer.aktiv, true)) });
 		return b ? { id: b.id, name: b.name, email: b.email, rolle: b.rolle } : null;
@@ -65,7 +71,7 @@ export const handle: Handle = async ({ event, resolve }) => {
 	if (istHalle() && b && event.request.method !== 'GET' && event.request.method !== 'HEAD' && !bleibtLokal(event.route.id)) {
 		const halle = await import('#lib/server/halle.ts');
 		// mit Internet: an den Server; ohne (oder wenn er gerade nicht antwortet): Spielbetrieb hier in der Halle
-		const antwort = istOnline() ? await halle.weiterleiten(event.request, event.url, b.email) : null;
+		const antwort = istOnline() ? await halle.weiterleiten(event.request, event.url, b) : null;
 		if (antwort) return antwort;
 		if (!halle.offlineErlaubt(event.route.id, event.url)) return halle.offlineAbgelehnt(event.request, event.url);
 	}

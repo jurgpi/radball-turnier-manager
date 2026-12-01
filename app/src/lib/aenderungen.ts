@@ -6,6 +6,17 @@ export type Aenderung = { version: string; datum: string; titel: string; punkte:
 
 export const AENDERUNGEN: Aenderung[] = [
 	{
+		version: '0.11.0',
+		datum: '2026-12-01',
+		titel: 'Hallen-Laptop, Stufe 3: Notfall-Anmeldung mit PIN',
+		punkte: [
+			'Administration setzt je Rolle eine PIN (Wettkampfgericht, Kommissär, Turnierleitung; nicht Administration)',
+			'Am Hallen-Laptop: Name, Rolle und PIN – funktioniert auch ohne Internet, gilt einen Turniertag',
+			'Nach 5 falschen PINs 10 Minuten Sperre; PIN ändern oder löschen beendet bestehende PIN-Anmeldungen',
+			'Im Protokoll steht „Name (PIN)“'
+		]
+	},
+	{
 		version: '0.10.0',
 		datum: '2026-12-01',
 		titel: 'Hallen-Laptop, Stufe 2: ohne Internet',

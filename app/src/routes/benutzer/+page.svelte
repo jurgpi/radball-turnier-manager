@@ -61,9 +61,32 @@
 		</table>
 	</div>
 	<p class="note">Rollen: <b>Wettkampfgericht</b> bedient Uhr, Tore und Strafen · <b>Kommissär</b> zusätzlich Ergebnisse nachtragen und korrigieren · <b>Turnierleitung</b> zusätzlich Planung · <b>Administration</b> zusätzlich Benutzer und Protokoll.</p>
+
+	<section class="panel">
+		<h2>Hallen-PIN</h2>
+		<p class="sub">
+			Notfall-Anmeldung am Hallen-Laptop, wenn jemand nicht über Google angemeldet werden kann (z. B. ohne Internet oder als Aushilfe).
+			Am Laptop gibt man Name, Rolle und PIN ein; die Anmeldung gilt einen Turniertag. Im Protokoll steht „Name (PIN)“.
+			Für die Administration gibt es bewusst keine PIN.
+		</p>
+		{#each data.pins as p (p.rolle)}
+			<form method="POST" action="?/pin" use:enhance class="pinzeile">
+				<input type="hidden" name="rolle" value={p.rolle} />
+				<span class="pinrolle"><b>{p.name}</b><small>{p.geaendert ? `gesetzt am ${datum(p.geaendert)}` : 'keine PIN'}</small></span>
+				<input name="pin" inputmode="numeric" pattern="\d{'{'}6,12{'}'}" autocomplete="new-password" placeholder="neue PIN (6–12 Ziffern)" aria-label="Neue PIN für {p.name}" />
+				<button class="sm">Speichern</button>
+				{#if p.geaendert}<button class="sm danger" name="loeschen" value="1" formnovalidate>Löschen</button>{/if}
+			</form>
+		{/each}
+		<p class="note">PIN nur mündlich oder auf Papier an die Helfer in der Halle weitergeben und nach dem Turnier ändern. Ändern oder Löschen beendet alle PIN-Anmeldungen dieser Rolle.</p>
+	</section>
 </div>
 
 <style>
+	.pinzeile { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) auto auto; gap: 8px; align-items: center; border-bottom: 1px solid var(--line); padding: 6px 0; }
+	@media (max-width: 700px) { .pinzeile { grid-template-columns: minmax(0, 1fr); } }
+	.pinrolle { display: flex; flex-direction: column; }
+	.pinrolle small { color: var(--grau); }
 	.felder { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) auto auto; gap: 10px; align-items: end; }
 	@media (max-width: 760px) { .felder { grid-template-columns: minmax(0, 1fr); } }
 	label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--grau); }

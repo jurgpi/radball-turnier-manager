@@ -97,7 +97,7 @@ Der Server bleibt die Zentrale. Der Laptop in der Halle ist für die Geräte im 
 |---|---|---|
 | 1 – Spiegel (0.9.0) | Laptop holt alle 5 s und nach jeder Eingabe die Daten vom Server, hört bei offenen Runden live mit (Stand und Signale) und leitet Eingaben im Namen der angemeldeten Person an den Server weiter. Ohne Server: Eingabe wird abgelehnt, Anzeigen laufen mit dem letzten Stand weiter. | fertig |
 | 2 – Offline (0.10.0) | Ohne Internet läuft der Spielbetrieb am Laptop weiter (Uhr mit Halbzeit/Spielende/Signalen, Tore, Strafen, Ergebnisse, Streichen, Nichtantreten). Planung, Benutzer und Disqualifikation nur mit Server. Danach überträgt der Laptop die geänderten Spiele (erkannt am Änderungszähler `rev`) samt Protokoll; je Spiel gewinnt die Halle, Konflikte stehen im Protokoll. Das Wettkampfgericht sieht „Ohne Internet“. | fertig |
-| 3 – Hallen-Anmeldung | PIN je Rolle als Notfall-Anmeldung zusätzlich zur Anmeldung über den Server. | offen |
+| 3 – Notfall-PIN (0.11.0) | PIN je Rolle (Wettkampfgericht, Kommissär, Turnierleitung) als Notfall-Anmeldung zusätzlich zur Anmeldung über den Server. Verwaltung unter **Benutzer → Hallen-PIN**. | fertig |
 | 4 – Windows-Programm | Installation, Start-Symbol, Adresse für die Geräte im Hallen-WLAN. | offen |
 
 **Einstellungen am Laptop** (Umgebungsvariablen, bis Stufe 4 das übernimmt):
@@ -115,6 +115,8 @@ ORIGIN=http://<Adresse des Laptops im Hallen-WLAN>:3000
 **Am Server:** Secret `SYNC_TOKEN` (mind. 24 Zeichen, zufällig). Ohne Schlüssel lehnt der Server Laptops ab (`/api/sync/daten` → 401). Der Schlüssel wird mit Stufe 4 eingerichtet.
 
 **Anmeldung am Laptop:** „Anmelden über den Server“ → am Server mit Google anmelden und bestätigen → zurück am Laptop, dort 30 Tage angemeldet (auch ohne Internet). Am Laptop gilt die Rolle aus der Benutzerverwaltung des Servers; der Server prüft jede weitergeleitete Eingabe noch einmal.
+
+**Notfall-Anmeldung mit PIN:** am Laptop „Notfall-Anmeldung mit PIN“ → Name, Rolle, PIN. Gilt 16 Stunden, auch ohne Internet. Die PIN (6–12 Ziffern) setzt die Administration am Server unter Benutzer → Hallen-PIN; gespeichert wird nur ein Hash. Nach 5 falschen PINs ist die PIN-Anmeldung 10 Minuten gesperrt. PIN ändern oder löschen beendet alle PIN-Anmeldungen dieser Rolle. Für die Administration gibt es keine PIN. Im Protokoll steht „Name (PIN)“; der Server übernimmt Name und Rolle vom Laptop, weil sich dieser mit dem Sync-Schlüssel ausweist.
 
 ## Backups
 

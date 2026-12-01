@@ -16,7 +16,7 @@ export function schluesselOk(kopf: string | null): boolean {
 }
 
 /** Tabellen in Einfüge-Reihenfolge (Eltern vor Kindern). Protokoll und Sitzungen bleiben auf dem jeweiligen Gerät. */
-export const SYNC_TABELLEN = ['bewerb', 'runde', 'pausenblock', 'gruppe', 'mannschaft', 'gruppeMannschaft', 'spiel', 'spielereignis', 'benutzer'] as const;
+export const SYNC_TABELLEN = ['bewerb', 'runde', 'pausenblock', 'gruppe', 'mannschaft', 'gruppeMannschaft', 'spiel', 'spielereignis', 'benutzer', 'rollenPin'] as const;
 export type SyncTabelle = (typeof SYNC_TABELLEN)[number];
 export type SyncDaten = { serverZeit: number; tabellen: Record<SyncTabelle, Record<string, unknown>[]> };
 

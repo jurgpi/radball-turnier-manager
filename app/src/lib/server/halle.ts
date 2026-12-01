@@ -13,6 +13,7 @@ import { getDb, schema as t } from './db/index.ts';
 import { senden, setzeBedarfsMelder, type LiveNachricht } from './live.ts';
 import { istHalle, istOnline, serverUrl, setzeOnline, setzeZeitVersatz, syncToken } from './modus.ts';
 import { SYNC_TABELLEN, type HochDaten, type SyncDaten } from './sync.ts';
+import type { Angemeldet } from './auth.ts';
 
 const TAKT_MS = 5000;
 
@@ -146,7 +147,7 @@ async function uebernehmen(daten: SyncDaten) {
 		for (const name of [...SYNC_TABELLEN].reverse()) {
 			const tab = t[name] as PgTable;
 			const zeilen = daten.tabellen[name] ?? [];
-			if (name === 'gruppeMannschaft') await tx.delete(t.gruppeMannschaft);
+			if (name === 'gruppeMannschaft' || name === 'rollenPin') await tx.delete(tab); // Tabellen ohne id: neu befüllen
 			else {
 				const ids = zeilen.map((z) => z.id as number);
 				const idSpalte = (t[name] as unknown as { id: Column }).id;
@@ -166,7 +167,7 @@ async function uebernehmen(daten: SyncDaten) {
 			const set = Object.fromEntries(spalten.filter(([k]) => vorhanden.has(k) && k !== 'id').map(([k, c]) => [k, sql.raw(`excluded."${c.name}"`)]));
 			for (let i = 0; i < zeilen.length; i += 200) {
 				const stueck = zeilen.slice(i, i + 200);
-				if (name === 'gruppeMannschaft') await tx.insert(tab).values(stueck);
+				if (name === 'gruppeMannschaft' || name === 'rollenPin') await tx.insert(tab).values(stueck);
 				else await tx.insert(tab).values(stueck).onConflictDoUpdate({ target: (t[name] as unknown as { id: PgColumn }).id, set });
 			}
 		}
@@ -243,14 +244,16 @@ export function offlineAbgelehnt(request: Request, url: URL) {
 
 /** Leitet eine Schreib-Anfrage im Namen der angemeldeten Person an den Server weiter und gleicht danach ab.
  *  null = Server nicht erreichbar (der Laptop ist dann offline und erledigt die Eingabe selbst). */
-export async function weiterleiten(request: Request, url: URL, email: string): Promise<Response | null> {
+export async function weiterleiten(request: Request, url: URL, wer: Angemeldet): Promise<Response | null> {
 	const kopf = new Headers(auth());
 	for (const k of ['content-type', 'accept', 'x-sveltekit-action']) {
 		const v = request.headers.get(k);
 		if (v) kopf.set(k, v);
 	}
 	kopf.set('origin', serverUrl());
-	kopf.set('x-radball-akteur', Buffer.from(JSON.stringify({ email })).toString('base64url'));
+	// Person für den Server: Benutzerkonto per E-Mail, bei PIN-Anmeldung Name und Rolle (der Server vertraut dem Laptop über den Schlüssel)
+	const person = wer.pin ? { pin: { name: wer.name.replace(/ \(PIN\)$/, ''), rolle: wer.rolle } } : { email: wer.email };
+	kopf.set('x-radball-akteur', Buffer.from(JSON.stringify(person)).toString('base64url'));
 	let antwort: Response;
 	try {
 		antwort = await fetch(`${serverUrl()}${url.pathname}${url.search}`, {

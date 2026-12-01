@@ -1,13 +1,14 @@
 // Anmeldung: Google (OpenID Connect, Code-Flow mit PKCE) und Sitzungen per Cookie.
 // Zugang hat nur, wer in der Benutzerverwaltung eingetragen und aktiv ist. ADMIN_EMAILS legt beim ersten Anmelden Administratoren an.
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
 import type { Cookies } from '@sveltejs/kit';
 const env = process.env; // zur Laufzeit gelesen (Azure: Umgebungsvariablen/Secrets)
 import { and, eq, gt } from 'drizzle-orm';
 import { getDb } from './db/index.ts';
 import * as t from './db/schema.ts';
 
-export type Angemeldet = { id: number; name: string; email: string; rolle: string };
+/** pin: Notfall-Anmeldung mit Rollen-PIN am Hallen-Laptop (kein Benutzerkonto, id 0) */
+export type Angemeldet = { id: number; name: string; email: string; rolle: string; pin?: boolean };
 
 const COOKIE = 'sitzung';
 const DAUER_MS = 30 * 24 * 3600_000;
@@ -30,22 +31,54 @@ export async function sitzungLesen(cookies: Cookies, sicher: boolean): Promise<A
 	const token = cookies.get(COOKIE);
 	if (!token) return null;
 	const db = await getDb();
-	const [z] = await db
-		.select({ sid: t.sitzung.id, ablauf: t.sitzung.ablauf, id: t.benutzer.id, name: t.benutzer.name, email: t.benutzer.email, rolle: t.benutzer.rolle })
-		.from(t.sitzung)
-		.innerJoin(t.benutzer, eq(t.benutzer.id, t.sitzung.benutzerId))
-		.where(and(eq(t.sitzung.id, hash(token)), gt(t.sitzung.ablauf, new Date()), eq(t.benutzer.aktiv, true)));
-	if (!z) {
+	const [s] = await db.select().from(t.sitzung).where(and(eq(t.sitzung.id, hash(token)), gt(t.sitzung.ablauf, new Date())));
+	const weg = () => {
 		cookies.delete(COOKIE, { path: '/' });
 		return null;
+	};
+	if (!s) return weg();
+	// Notfall-Anmeldung mit Rollen-PIN: gilt nur, solange die PIN unverändert ist
+	if (s.benutzerId === null) {
+		const pin = s.pinRolle ? await db.query.rollenPin.findFirst({ where: eq(t.rollenPin.rolle, s.pinRolle) }) : undefined;
+		if (!pin || !s.pinName || !s.pinStand || pin.geaendert.getTime() !== s.pinStand.getTime()) return weg();
+		return { id: 0, name: `${s.pinName} (PIN)`, email: '', rolle: pin.rolle, pin: true };
 	}
+	const z = await db.query.benutzer.findFirst({ where: and(eq(t.benutzer.id, s.benutzerId), eq(t.benutzer.aktiv, true)) });
+	if (!z) return weg();
 	// gleitend verlängern, wenn weniger als die Hälfte übrig ist
-	if (z.ablauf.getTime() - Date.now() < DAUER_MS / 2) {
+	if (s.ablauf.getTime() - Date.now() < DAUER_MS / 2) {
 		const ablauf = new Date(Date.now() + DAUER_MS);
-		await db.update(t.sitzung).set({ ablauf }).where(eq(t.sitzung.id, z.sid));
+		await db.update(t.sitzung).set({ ablauf }).where(eq(t.sitzung.id, s.id));
 		cookies.set(COOKIE, token, { path: '/', httpOnly: true, sameSite: 'lax', secure: sicher, expires: ablauf });
 	}
 	return { id: z.id, name: z.name, email: z.email, rolle: z.rolle };
+}
+
+// ---------- Rollen-PIN (Notfall-Anmeldung am Hallen-Laptop) ----------
+
+/** Rollen, für die es eine PIN geben darf – bewusst nicht die Administration. */
+export const PIN_ROLLEN = ['gericht', 'kommissaer', 'leitung'] as const;
+export const PIN_DAUER_MS = 16 * 3600_000; // ein Turniertag
+
+export function pinHash(pin: string) {
+	const salz = randomBytes(16);
+	return `${salz.toString('hex')}:${scryptSync(pin, salz, 32).toString('hex')}`;
+}
+
+export function pinStimmt(pin: string, gespeichert: string) {
+	const [salz, h] = gespeichert.split(':');
+	if (!salz || !h) return false;
+	const ist = scryptSync(pin, Buffer.from(salz, 'hex'), 32);
+	const soll = Buffer.from(h, 'hex');
+	return ist.length === soll.length && timingSafeEqual(ist, soll);
+}
+
+export async function pinSitzungAnlegen(name: string, rolle: string, pinStand: Date, cookies: Cookies, sicher: boolean) {
+	const db = await getDb();
+	const token = zufall();
+	const ablauf = new Date(Date.now() + PIN_DAUER_MS);
+	await db.insert(t.sitzung).values({ id: hash(token), benutzerId: null, ablauf, pinName: name, pinRolle: rolle, pinStand });
+	cookies.set(COOKIE, token, { path: '/', httpOnly: true, sameSite: 'lax', secure: sicher, expires: ablauf });
 }
 
 export async function sitzungBeenden(cookies: Cookies) {

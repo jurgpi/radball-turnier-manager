@@ -167,10 +167,20 @@ export const benutzer = pgTable('benutzer', {
 /** Angemeldete Geräte. Gespeichert wird nur der Hash des Cookie-Werts. */
 export const sitzung = pgTable('sitzung', {
 	id: text('id').primaryKey(),
-	benutzerId: integer('benutzer_id')
-		.notNull()
-		.references(() => benutzer.id, { onDelete: 'cascade' }),
-	ablauf: timestamp('ablauf', { withTimezone: true }).notNull()
+	/** leer bei einer Notfall-Anmeldung mit Rollen-PIN (nur Hallen-Laptop) */
+	benutzerId: integer('benutzer_id').references(() => benutzer.id, { onDelete: 'cascade' }),
+	ablauf: timestamp('ablauf', { withTimezone: true }).notNull(),
+	/** PIN-Anmeldung: eingegebener Name, Rolle und Stand der PIN (ändert die Administration die PIN, endet die Sitzung) */
+	pinName: text('pin_name'),
+	pinRolle: text('pin_rolle'),
+	pinStand: timestamp('pin_stand', { withTimezone: true })
+});
+
+/** Rollen-PIN für die Notfall-Anmeldung am Hallen-Laptop (nur der Hash; vom Server auf den Laptop gespiegelt). */
+export const rollenPin = pgTable('rollen_pin', {
+	rolle: text('rolle').primaryKey(),
+	hash: text('hash').notNull(),
+	geaendert: timestamp('geaendert', { withTimezone: true }).notNull().defaultNow()
 });
 
 /** Ereignis-Protokoll: Grundlage für den Abgleich Laptop ⇄ Server und das Änderungsprotokoll. Wird nur ergänzt. */
