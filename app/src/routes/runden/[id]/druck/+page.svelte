@@ -105,6 +105,9 @@
 			{#if a.vorlage === 'bogen' || a.vorlage === 'aushang'}
 				<label class="chk"><input type="checkbox" name="f" value="1" checked={a.gefuellt} onchange={absenden} /> Bereits gespielte Ergebnisse eintragen</label>
 			{/if}
+			{#if a.vorlage === 'erg'}
+				<label class="chk"><input type="checkbox" name="z" value="1" checked={a.zwischenstand} onchange={absenden} /> Gesamtwertung über die Runden dazu</label>
+			{/if}
 			<noscript><button>Anzeigen</button></noscript>
 			<span class="pill n">{seiten} {seiten === 1 ? 'Seite' : 'Seiten'} A4</span>
 		</form>
@@ -222,6 +225,25 @@
 							{/each}
 						</tbody>
 					</table>
+					{#if a.zwischenstand}
+						{#if g.gesamt}
+							<h3 class="sh-h3">Gesamtwertung nach der {r.nr}. Runde (Runden {g.gesamt.abRunde}–{r.nr})</h3>
+							<table>
+								<thead><tr><th>Rg.</th><th>Mannschaft</th><th class="c">Sp</th><th class="c">S</th><th class="c">U</th><th class="c">N</th><th class="c">Tore</th><th class="c">Diff.</th><th class="c">Pkt.</th></tr></thead>
+								<tbody>
+									{#each g.gesamt.zeilen as z, i (z.mannschaft)}
+										<tr>
+											<td>{z.disqualifiziert ? '–' : `${i + 1}.`}</td><td>{z.name}</td>
+											<td class="c">{z.spiele}</td><td class="c">{z.siege}</td><td class="c">{z.unentschieden}</td><td class="c">{z.niederlagen}</td>
+											<td class="c">{z.tore} : {z.gegentore}</td><td class="c">{z.differenz > 0 ? '+' : ''}{z.differenz}</td><td class="c"><b>{z.punkte}</b></td>
+										</tr>
+									{/each}
+								</tbody>
+							</table>
+						{:else}
+							<p class="sh-sub">{g.gesamtNeu ? 'Gruppe in dieser Runde neu zusammengesetzt – die Gesamtwertung beginnt mit dieser Runde (= Tabelle oben).' : 'Erste Runde dieser Gruppe – die Gesamtwertung entspricht der Tabelle oben.'}</p>
+						{/if}
+					{/if}
 					<h3 class="sh-h3">Alle Spiele</h3>
 					<table>
 						<thead><tr><th>Nr.</th><th>Mannschaft</th><th>Mannschaft</th><th class="c">Ergebnis</th></tr></thead>

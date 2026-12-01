@@ -21,12 +21,27 @@
 
 <div class="page">
 	{#if data.benutzer}<div class="bar"><a href="/runden/{r.id}" class="btn sm">← Planung</a><a href="/runden/{r.id}/spielplan" class="btn sm">Spielplan</a></div>{/if}
-	<h1>Tabellen · {r.nr}. Runde {r.ort}</h1>
-	<p class="note">Wertung 3 / 1 / 0, dann Tordifferenz, dann Tore. Die Seite aktualisiert sich selbst{live.zustand.verbunden ? '' : ' (gerade keine Verbindung)'}.</p>
+	<div class="bar">
+		<h1>Tabellen · {r.nr}. Runde {r.ort}</h1>
+		<span class="sp"></span>
+		<a class="btn" class:p={!data.gesamt} href="?" data-sveltekit-noscroll>Diese Runde</a>
+		<a class="btn" class:p={data.gesamt} href="?gesamt=1" data-sveltekit-noscroll>Gesamtwertung nach {r.nr}. Runde</a>
+	</div>
+	<p class="note">
+		{#if data.gesamt}Punkte und Tore über die Runden zusammengezählt – solange eine Gruppe gleich zusammengesetzt war. Wurde sie neu zusammengesetzt, beginnt die Wertung neu.{:else}Nur die Spiele dieser Runde.{/if}
+		Wertung 3 / 1 / 0, dann Tordifferenz, dann Tore. Die Seite aktualisiert sich selbst{live.zustand.verbunden ? '' : ' (gerade keine Verbindung)'}.
+	</p>
 	<div class="grid">
 		{#each data.gruppen as g (g.id)}
 			<div class="panel">
 				<div class="bar"><h3>{g.name}</h3><span class="sp"></span><span class="pill {g.gespielt === g.spiele && g.spiele ? 'l' : 'n'}">{g.gespielt} / {g.spiele} Spiele</span></div>
+				{#if g.gesamt}
+					<p class="sub">
+						{#if g.gesamt.neu}<span class="pill d">neu zusammengesetzt</span> Wertung beginnt mit dieser Runde.
+						{:else if g.gesamt.anzahl === 1}Erste Runde dieser Gruppe.
+						{:else}Runden {g.gesamt.abRunde}–{r.nr} zusammen ({g.gesamt.anzahl} Runden).{/if}
+					</p>
+				{/if}
 				<div class="scroll">
 					<table>
 						<thead><tr><th>Rg.</th><th>Mannschaft</th><th class="n">Sp</th><th class="n">S</th><th class="n">U</th><th class="n">N</th><th class="n">Tore</th><th class="n">TD</th><th class="n">Pkt</th></tr></thead>

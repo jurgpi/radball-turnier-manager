@@ -152,7 +152,13 @@ export const actions: Actions = {
 		if (!g || !name) return fail(400, { fehler: 'Bitte einen Mannschaftsnamen angeben.' });
 		const db = await getDb();
 		const [r] = await db.select().from(t.runde).where(eq(t.runde.id, rundeId));
-		const [m] = await db.insert(t.mannschaft).values({ bewerbId: r.bewerbId, name, kurz: kurz(name) }).returning();
+		// gleiche Mannschaft wie in früheren Runden wiederverwenden (Name ohne Groß-/Kleinschreibung) – wichtig für die Gesamtwertung
+		const vorhanden = (await db.select().from(t.mannschaft).where(eq(t.mannschaft.bewerbId, r.bewerbId))).find((x) => x.name.trim().toLowerCase() === name.toLowerCase());
+		const m = vorhanden ?? (await db.insert(t.mannschaft).values({ bewerbId: r.bewerbId, name, kurz: kurz(name) }).returning())[0];
+		const schonDrin = await db.query.gruppeMannschaft.findFirst({ where: and(eq(t.gruppeMannschaft.gruppeId, g.id), eq(t.gruppeMannschaft.mannschaftId, m.id)) });
+		if (schonDrin) return fail(400, { fehler: `${m.name} ist schon in ${g.name}.` });
+		const inAndererGruppe = (await db.select({ gruppeId: t.gruppeMannschaft.gruppeId }).from(t.gruppeMannschaft).innerJoin(t.gruppe, eq(t.gruppe.id, t.gruppeMannschaft.gruppeId)).where(and(eq(t.gruppe.rundeId, rundeId), eq(t.gruppeMannschaft.mannschaftId, m.id))))[0];
+		if (inAndererGruppe) return fail(400, { fehler: `${m.name} spielt in dieser Runde schon in einer anderen Gruppe – zum Wechseln „Verschieben“ verwenden.` });
 		await db.insert(t.gruppeMannschaft).values({ gruppeId: g.id, mannschaftId: m.id });
 		await spielplanErzeugen(rundeId);
 		await protokoll('mannschaft.neu', `${name} zu ${g.name} hinzugefügt`);

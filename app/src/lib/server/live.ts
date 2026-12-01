@@ -5,6 +5,7 @@ import { tabelle, type Disqualifikation } from '#lib/domain/tabelle.ts';
 import { getDb, schema as t } from './db/index.ts';
 import { ladeRunde } from './turnier.ts';
 import { prognose } from './ablauf.ts';
+import { gesamtWertung } from './gesamt.ts';
 import { istHalle, istOnline, jetzt } from './modus.ts';
 import { asc, eq, inArray, ne, sql } from 'drizzle-orm';
 
@@ -115,8 +116,24 @@ export async function liveStand(rundeId: number) {
 	const halle = istHalle()
 		? { online: istOnline(), offen: (await db.select({ n: sql<number>`count(*)::int` }).from(t.spiel).where(ne(t.spiel.rev, t.spiel.basisRev)))[0]?.n ?? 0 }
 		: null;
+	// Gesamtwertung über die Runden – nur für Gruppen, bei denen mehr als eine Runde zählt
+	const gw = await gesamtWertung(r.id, r);
+	const kurz = new Map(r.gruppen.flatMap((g) => g.mannschaften.map((m) => [m.mannschaftId, m.mannschaft.kurz || m.mannschaft.name] as const)));
+	const gesamt = Object.fromEntries(
+		Object.values(gw)
+			.filter((x) => x.anzahlRunden > 1)
+			.map((x) => [
+				x.gruppeId,
+				{
+					abRunde: x.abRunde,
+					anzahl: x.anzahlRunden,
+					zeilen: x.zeilen.map((z) => ({ mannschaftId: z.mannschaft, name: kurz.get(z.mannschaft) ?? z.name, spiele: z.spiele, tore: z.tore, gegentore: z.gegentore, punkte: z.punkte, dq: !!z.disqualifiziert }))
+				}
+			])
+	);
 	return {
 		halle,
+		gesamt,
 		serverZeit: jetzt(), // am Laptop in Serverzeit, damit die Uhren gleich laufen
 		runde: { id: r.id, nr: r.nr, ort: r.ort, felder: r.felder, bewerb: r.bewerb.name, datum: r.datum, beginn: r.beginn },
 		felder,

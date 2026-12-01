@@ -203,6 +203,19 @@
 							{/each}
 						</tbody>
 					</table>
+					{#if stand.gesamt[g.id]}
+						{@const gs = stand.gesamt[g.id]}
+						<div class="ergebnisse">
+							<b>Gesamtwertung · Runden {gs.abRunde}–{stand.runde.nr}</b>
+							<table>
+								<tbody>
+									{#each gs.zeilen as zl, i (zl.mannschaftId)}
+										<tr class:fav={istFav(zl.mannschaftId)}><td>{zl.dq ? '–' : `${i + 1}.`}</td><td>{zl.name}</td><td class="n">{zl.spiele}</td><td class="n">{zl.tore}:{zl.gegentore}</td><td class="n"><b>{zl.punkte}</b></td></tr>
+									{/each}
+								</tbody>
+							</table>
+						</div>
+					{/if}
 					<div class="ergebnisse">
 						<b>Ergebnisse</b>
 						{#each [...spiele].sort((a, b) => a.nr - b.nr) as s (s.id)}

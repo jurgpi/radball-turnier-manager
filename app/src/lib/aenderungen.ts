@@ -6,6 +6,16 @@ export type Aenderung = { version: string; datum: string; titel: string; punkte:
 
 export const AENDERUNGEN: Aenderung[] = [
 	{
+		version: '0.13.0',
+		datum: '2026-12-01',
+		titel: 'Gesamtwertung über die Runden',
+		punkte: [
+			'Punkte und Tore einer Gruppe werden über die Runden zusammengezählt, solange die Gruppe gleich zusammengesetzt ist; bei neuer Zusammensetzung beginnt die Wertung neu',
+			'Tabellen-Seite: Umschalter „Diese Runde“ / „Gesamtwertung“; Ergebnisliste (Druck) wahlweise mit Gesamtwertung; Fan-App zeigt sie im Reiter „Turnier“',
+			'Planung: Mannschaften mit gleichem Namen werden im Bewerb wiederverwendet statt doppelt angelegt'
+		]
+	},
+	{
 		version: '0.12.0',
 		datum: '2026-12-01',
 		titel: 'Hallen-Laptop, Stufe 4: Windows-Programm',

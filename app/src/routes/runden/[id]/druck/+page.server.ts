@@ -3,6 +3,7 @@ import { error } from '@sveltejs/kit';
 import QRCode from 'qrcode';
 import { tabelle, type Disqualifikation } from '#lib/domain/tabelle.ts';
 import { ladeRunde } from '#lib/server/turnier.ts';
+import { gesamtWertung } from '#lib/server/gesamt.ts';
 import type { PageServerLoad } from './$types';
 
 const VORLAGEN = {
@@ -21,6 +22,9 @@ export const load: PageServerLoad = async ({ params, url }) => {
 	const vorlage: Vorlage = v in VORLAGEN ? v : 'bogen';
 	const g = url.searchParams.get('g') ?? 'alle';
 	const gefuellt = url.searchParams.get('f') === '1';
+	// Ergebnisliste: Gesamtwertung über die Runden dazudrucken
+	const zwischenstand = url.searchParams.get('z') === '1';
+	const gw = vorlage === 'erg' && zwischenstand ? await gesamtWertung(r.id, r) : null;
 
 	// Live-Ergebnisse: Fan-App der Runde
 	const liveUrl = `${url.origin}/runden/${r.id}/fan`;
@@ -42,6 +46,8 @@ export const load: PageServerLoad = async ({ params, url }) => {
 			pause: gr.halbzeitpause,
 			mannschaften: gr.mannschaften.map((m) => ({ id: m.mannschaftId, name: m.mannschaft.name, kurz: m.mannschaft.kurz || m.mannschaft.name })),
 			tabelle: z.map((x) => ({ ...x, name: namen.get(x.mannschaft)?.name ?? '?' })),
+			gesamt: gw?.[gr.id] && gw[gr.id].anzahlRunden > 1 ? gw[gr.id] : null,
+			gesamtNeu: !!gw?.[gr.id]?.neu,
 			spiele: gr.spiele.map((s) => ({
 				id: s.id,
 				nr: s.nr,
@@ -74,7 +80,7 @@ export const load: PageServerLoad = async ({ params, url }) => {
 			pausen: r.pausen.map((p) => ({ beginn: p.beginn, dauer: p.dauer, name: p.bezeichnung }))
 		},
 		gruppen,
-		auswahl: { vorlage, gruppe: g, gefuellt },
+		auswahl: { vorlage, gruppe: g, gefuellt, zwischenstand },
 		vorlagen: VORLAGEN,
 		liveUrl,
 		qrKlein: await qr('klein'),
