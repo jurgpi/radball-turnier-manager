@@ -9,3 +9,9 @@
 Thumbs.db
 desktop.ini
 .impeccable/
+
+# Hallen-Laptop (Windows-Programm): Abhängigkeiten und Build-Ausgabe
+laptop/node_modules/
+laptop/dist/
+laptop/server-node_modules/
+laptop/server-pakete/

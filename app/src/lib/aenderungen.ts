@@ -6,6 +6,17 @@ export type Aenderung = { version: string; datum: string; titel: string; punkte:
 
 export const AENDERUNGEN: Aenderung[] = [
 	{
+		version: '0.12.0',
+		datum: '2026-12-01',
+		titel: 'Hallen-Laptop, Stufe 4: Windows-Programm',
+		punkte: [
+			'Windows-Programm „Radball Hallen-Laptop“ mit Installer, Einstellungen (Server, Sync-Schlüssel, Port) und Start-Symbol',
+			'Übersicht /halle am Laptop: Verbindung, offene Änderungen, Adressen für die Geräte im Hallen-WLAN mit QR-Code, Links je Runde',
+			'Skript für den Sync-Schlüssel (Azure-Secret und Datei für den Laptop)',
+			'Fan-App: Ergebnisse je Gruppe im Reiter „Turnier“; Leiste am iPhone etwas tiefer'
+		]
+	},
+	{
 		version: '0.11.2',
 		datum: '2026-12-01',
 		titel: 'Fan-App am iPhone',

@@ -98,21 +98,30 @@ Der Server bleibt die Zentrale. Der Laptop in der Halle ist für die Geräte im 
 | 1 – Spiegel (0.9.0) | Laptop holt alle 5 s und nach jeder Eingabe die Daten vom Server, hört bei offenen Runden live mit (Stand und Signale) und leitet Eingaben im Namen der angemeldeten Person an den Server weiter. Ohne Server: Eingabe wird abgelehnt, Anzeigen laufen mit dem letzten Stand weiter. | fertig |
 | 2 – Offline (0.10.0) | Ohne Internet läuft der Spielbetrieb am Laptop weiter (Uhr mit Halbzeit/Spielende/Signalen, Tore, Strafen, Ergebnisse, Streichen, Nichtantreten). Planung, Benutzer und Disqualifikation nur mit Server. Danach überträgt der Laptop die geänderten Spiele (erkannt am Änderungszähler `rev`) samt Protokoll; je Spiel gewinnt die Halle, Konflikte stehen im Protokoll. Das Wettkampfgericht sieht „Ohne Internet“. | fertig |
 | 3 – Notfall-PIN (0.11.0) | PIN je Rolle (Wettkampfgericht, Kommissär, Turnierleitung) als Notfall-Anmeldung zusätzlich zur Anmeldung über den Server. Verwaltung unter **Benutzer → Hallen-PIN**. | fertig |
-| 4 – Windows-Programm | Installation, Start-Symbol, Adresse für die Geräte im Hallen-WLAN. | offen |
+| 4 – Windows-Programm (0.12.0) | Programm „Radball Hallen-Laptop“ mit Installer, Einstellungen und Übersicht `/halle` (Verbindung, offene Änderungen, Adressen fürs Hallen-WLAN mit QR-Code, Links je Runde). | fertig |
 
-**Einstellungen am Laptop** (Umgebungsvariablen, bis Stufe 4 das übernimmt):
+### Einrichten (einmalig)
 
-```
-MODUS=halle
-SERVER_URL=https://turnier-manager-dev.rv-sulz.at
-SYNC_TOKEN=<gleicher Schlüssel wie am Server>
-DATABASE_URL=data/halle      (eigene, eingebettete Datenbank)
-SEED_DEMO=0
-PORT=3000
-ORIGIN=http://<Adresse des Laptops im Hallen-WLAN>:3000
-```
+1. **Sync-Schlüssel am Server** erzeugen – legt das Azure-Secret an und speichert den Schlüssel in „Dokumente\Radball Hallen-Laptop Sync-Schluessel.txt“:
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File tools\azure-sync-schluessel.ps1
+   ```
+   Erneut ausführen erzeugt einen neuen Schlüssel; danach alle Laptops neu einstellen.
+2. **Programm bauen** (Installer unter `laptop\dist\Radball Hallen-Laptop Setup <Version>.exe`):
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File tools\laptop-bauen.ps1
+   ```
+3. **Am Laptop installieren** – der Installer ist nicht signiert, Windows warnt daher („Weitere Informationen → Trotzdem ausführen“). Beim ersten Start fragt das Programm Server-Adresse, Sync-Schlüssel und Port (Standard 3000) ab. Fragt die Windows-Firewall nach, Zugriff im **privaten Netzwerk** erlauben – sonst erreichen Tablet und Anzeigetafel den Laptop nicht.
 
-**Am Server:** Secret `SYNC_TOKEN` (mind. 24 Zeichen, zufällig). Ohne Schlüssel lehnt der Server Laptops ab (`/api/sync/daten` → 401). Der Schlüssel wird mit Stufe 4 eingerichtet.
+### Am Turniertag
+
+- Laptop ins Hallen-WLAN (oder per Kabel an den Router), Programm starten. Die Übersicht zeigt die Adresse, z. B. `http://192.168.1.20:3000`, mit QR-Code.
+- Tablet (Wettkampfgericht), Anzeigetafel- und Infoscreen-Rechner ins selbe WLAN und diese Adresse öffnen (QR-Code scannen); bei den Runden stehen direkte Links.
+- Anmelden am Tablet: „Anmelden über den Server“ (braucht einmal Internet) oder Notfall-PIN.
+- Fenster schließen lässt den Hallen-Server weiterlaufen; erst Menü „Hallen-Laptop → Beenden“ stoppt ihn.
+- Daten und Einstellungen liegen in `%APPDATA%\Radball Hallen-Laptop` (Menü „Daten-Ordner öffnen“) und bleiben bei Updates erhalten. Für ein Update einfach den neuen Installer ausführen.
+
+**Technik:** Das Programm (Electron, Ordner `laptop/`) startet dieselbe App wie am Server mit `MODUS=halle`, eigener eingebetteter Datenbank (PGlite) und lauscht auf allen Netzwerkkarten. Ohne Sync-Schlüssel lehnt der Server Laptops ab (`/api/sync/daten` → 401).
 
 **Anmeldung am Laptop:** „Anmelden über den Server“ → am Server mit Google anmelden und bestätigen → zurück am Laptop, dort 30 Tage angemeldet (auch ohne Internet). Am Laptop gilt die Rolle aus der Benutzerverwaltung des Servers; der Server prüft jede weitergeleitete Eingabe noch einmal.
 

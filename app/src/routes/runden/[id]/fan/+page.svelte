@@ -203,6 +203,21 @@
 							{/each}
 						</tbody>
 					</table>
+					<div class="ergebnisse">
+						<b>Ergebnisse</b>
+						{#each [...spiele].sort((a, b) => a.nr - b.nr) as s (s.id)}
+							<div class="erg" class:fav={istFav(s.heimId) || istFav(s.gastId)} class:weg={s.gestrichen}>
+								<span class="nr">{s.nr}</span>
+								<span class="paar">{s.heimKurz} – {s.gastKurz}</span>
+								<span class="stand">
+									{#if s.gestrichen}gestrichen
+									{:else if s.status === 'beendet'}<b>{s.toreHeim} : {s.toreGast}</b>{s.nichtAngetreten ? ' w.o.' : ''}
+									{:else if s.status === 'laeuft'}<span class="pill l">{s.toreHeim} : {s.toreGast}</span>
+									{:else}{uhrzeit(s.prognose)}{/if}
+								</span>
+							</div>
+						{/each}
+					</div>
 				</details>
 			{/each}
 			{#if stand.runden.length > 1}
@@ -235,7 +250,7 @@
 	:global(body.fanapp .wrap > header) { display: none; }
 	:global(body.fanapp .wrap) { max-width: none; padding: 0; }
 	/* Versionsangabe über die Navigationsleiste setzen, damit sie „Teams“ nicht überdeckt */
-	:global(body.fanapp .version-ecke) { bottom: calc(62px + max(8px, env(safe-area-inset-bottom))); }
+	:global(body.fanapp .version-ecke) { bottom: calc(60px + max(4px, calc(env(safe-area-inset-bottom) - 18px))); }
 	.app { max-width: 560px; margin: 0 auto; min-height: 100vh; display: flex; flex-direction: column; background: var(--bg); }
 	.kopf { position: sticky; top: 0; z-index: 2; background: #1f4d9a; color: #fff; padding: max(12px, env(safe-area-inset-top)) 16px 12px; display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 	.kopf div { display: flex; flex-direction: column; }
@@ -270,13 +285,20 @@
 	.gruppe { background: var(--fl); border-radius: 12px; padding: 10px 12px; }
 	.gruppe summary { font-weight: 600; cursor: pointer; display: flex; justify-content: space-between; align-items: center; min-height: 32px; }
 	.gruppe table { margin-top: 8px; font-size: 13px; }
+	.ergebnisse { margin-top: 12px; display: flex; flex-direction: column; font-size: 13px; }
+	.erg { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--line); align-items: center; }
+	.erg .nr { color: var(--grau); }
+	.erg .paar { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+	.erg .stand { font-family: var(--mono); text-align: right; }
+	.erg.fav .paar { font-weight: 700; color: var(--en); }
+	.erg.weg { color: var(--grau); text-decoration: line-through; }
 	tr.fav td { font-weight: 700; color: var(--en); }
 	.runde { display: flex; justify-content: space-between; padding: 12px; border-radius: 10px; background: var(--fl); color: var(--fg); text-decoration: none; }
 	.runde.aktuell { outline: 2px solid var(--en); }
 	.team { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--line); padding: 2px 0; }
 	.fuss { text-align: center; color: var(--grau); font-size: 13px; }
-	.leiste { position: fixed; bottom: 0; left: 50%; transform: translateX(-50%); width: 100%; max-width: 560px; display: grid; grid-template-columns: repeat(5, 1fr); background: var(--bg); border-top: 1px solid var(--line); /* iPhone: Abstand zum Wischbalken (Home-Indikator), mindestens 8 px */ padding-bottom: max(8px, env(safe-area-inset-bottom)); z-index: 3; }
-	.leiste button { border: 0; border-radius: 0; background: transparent; flex-direction: column; gap: 2px; padding: 8px 0 10px; font-size: 11px; color: var(--grau); justify-content: center; min-height: 56px; }
+	.leiste { position: fixed; bottom: 0; left: 50%; transform: translateX(-50%); width: 100%; max-width: 560px; display: grid; grid-template-columns: repeat(5, 1fr); background: var(--bg); border-top: 1px solid var(--line); /* iPhone: knapp über dem Wischbalken (Home-Indikator) – nicht den ganzen Sicherheitsbereich */ padding-bottom: max(4px, calc(env(safe-area-inset-bottom) - 18px)); z-index: 3; }
+	.leiste button { border: 0; border-radius: 0; background: transparent; flex-direction: column; gap: 2px; padding: 8px 0 6px; font-size: 11px; color: var(--grau); justify-content: center; min-height: 56px; }
 	.leiste button span { font-size: 18px; }
 	.leiste button.an { color: var(--en); }
 </style>
