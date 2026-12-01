@@ -6,6 +6,12 @@ export type Aenderung = { version: string; datum: string; titel: string; punkte:
 
 export const AENDERUNGEN: Aenderung[] = [
 	{
+		version: '0.11.1',
+		datum: '2026-12-01',
+		titel: 'Knöpfe einheitlich',
+		punkte: ['Beschriftung aller Knöpfe mittig (u. a. Tor, Anpfiff, Strafen am Wettkampfgericht)']
+	},
+	{
 		version: '0.11.0',
 		datum: '2026-12-01',
 		titel: 'Hallen-Laptop, Stufe 3: Notfall-Anmeldung mit PIN',
