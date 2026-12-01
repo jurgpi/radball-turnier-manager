@@ -4,6 +4,7 @@
 // - Läuft die 2. Halbzeit ab, bleibt die Uhr bei 00:00 stehen; „Spiel beenden“ bestätigt das Gericht.
 // Zeitgeber werden nach einem Neustart des Servers aus der Datenbank wiederhergestellt.
 import { akteur, UHR, type Akteur } from './akteur.ts';
+import { istHalle } from './modus.ts';
 import { and, desc, eq, isNotNull, or } from 'drizzle-orm';
 import { ablaufZeitpunkt, gelaufen, halbzeitMs, mmss, restzeit, type Phase, type UhrStand } from '#lib/domain/uhr.ts';
 import { getDb, schema as t } from './db/index.ts';
@@ -57,6 +58,7 @@ function zeitgeberLoeschen(id: number) {
 /** Plant Halbzeit-Ende bzw. Pausen-Hinweis neu. */
 export async function zeitgeberPlanen(spielId: number) {
 	zeitgeberLoeschen(spielId);
+	if (istHalle()) return; // am Hallen-Laptop führt der Server die Uhr (Halbzeit, Spielende, Signale)
 	const s = await ladeSpiel(spielId);
 	const u = stand(s);
 	const jetzt = Date.now();
@@ -202,6 +204,7 @@ export async function aktion(spielId: number, a: Aktion, wer: Akteur = akteur())
 
 /** Nach einem Serverstart: laufende Uhren und Pausen wieder überwachen. */
 export async function uhrenWiederaufnehmen() {
+	if (istHalle()) return;
 	const db = await getDb();
 	const laufend = await db
 		.select({ id: t.spiel.id })

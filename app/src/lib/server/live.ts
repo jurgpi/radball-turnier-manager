@@ -5,6 +5,7 @@ import { tabelle, type Disqualifikation } from '#lib/domain/tabelle.ts';
 import { getDb, schema as t } from './db/index.ts';
 import { ladeRunde } from './turnier.ts';
 import { prognose } from './ablauf.ts';
+import { jetzt } from './modus.ts';
 import { asc, eq, inArray } from 'drizzle-orm';
 
 export type LiveNachricht =
@@ -14,10 +15,18 @@ export type LiveNachricht =
 const bus = new EventEmitter();
 bus.setMaxListeners(500);
 
+/** Hallen-Laptop: meldet, welche Runden gerade offen sind (dann hört der Laptop beim Server mit). */
+let bedarf: (rundeId: number, an: boolean) => void = () => {};
+export const setzeBedarfsMelder = (fn: typeof bedarf) => (bedarf = fn);
+
 export function abonnieren(rundeId: number, fn: (n: LiveNachricht) => void) {
 	const k = `runde:${rundeId}`;
 	bus.on(k, fn);
-	return () => bus.off(k, fn);
+	bedarf(rundeId, true);
+	return () => {
+		bus.off(k, fn);
+		bedarf(rundeId, false);
+	};
 }
 export function senden(rundeId: number, n: LiveNachricht) {
 	bus.emit(`runde:${rundeId}`, n);
@@ -103,7 +112,7 @@ export async function liveStand(rundeId: number) {
 		.where(eq(t.runde.bewerbId, r.bewerbId))
 		.orderBy(asc(t.runde.nr));
 	return {
-		serverZeit: Date.now(),
+		serverZeit: jetzt(), // am Laptop in Serverzeit, damit die Uhren gleich laufen
 		runde: { id: r.id, nr: r.nr, ort: r.ort, felder: r.felder, bewerb: r.bewerb.name, datum: r.datum, beginn: r.beginn },
 		felder,
 		spiele: alle,

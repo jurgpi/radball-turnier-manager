@@ -89,6 +89,33 @@ Migrationen der Datenbank laufen beim Start der App automatisch. Das Skript wart
 - Beim Bauen werden Versionsnummer, Commit (von GitHub Actions übergeben) und Build-Zeit eingetragen.
 - Sichtbar: klein rechts unten auf allen Bildschirmen, in der Verwaltung oben neben dem Namen (Seite **Version** mit allen Änderungen) und unter `/api/version`.
 
+## Hallen-Laptop (im Aufbau)
+
+Der Server bleibt die Zentrale. Der Laptop in der Halle ist für die Geräte im Hallen-WLAN da (Wettkampfgericht, Anzeigetafel, Infoscreen) und hält sie auch bei schlechtem Internet am Laufen.
+
+| Stufe | Inhalt | Stand |
+|---|---|---|
+| 1 – Spiegel (0.9.0) | Laptop holt alle 5 s und nach jeder Eingabe die Daten vom Server, hört bei offenen Runden live mit (Stand und Signale) und leitet Eingaben im Namen der angemeldeten Person an den Server weiter. Ohne Server: Eingabe wird abgelehnt, Anzeigen laufen mit dem letzten Stand weiter. | fertig |
+| 2 – Offline | Ohne Internet Eingaben am Laptop speichern (Uhr, Tore, Strafen, Ergebnisse, Korrekturen) und danach an den Server senden; je Spiel gewinnt der Stand aus der Halle, Konflikte ins Protokoll. | offen |
+| 3 – Hallen-Anmeldung | PIN je Rolle als Notfall-Anmeldung zusätzlich zur Anmeldung über den Server. | offen |
+| 4 – Windows-Programm | Installation, Start-Symbol, Adresse für die Geräte im Hallen-WLAN. | offen |
+
+**Einstellungen am Laptop** (Umgebungsvariablen, bis Stufe 4 das übernimmt):
+
+```
+MODUS=halle
+SERVER_URL=https://turnier-manager-dev.rv-sulz.at
+SYNC_TOKEN=<gleicher Schlüssel wie am Server>
+DATABASE_URL=data/halle      (eigene, eingebettete Datenbank)
+SEED_DEMO=0
+PORT=3000
+ORIGIN=http://<Adresse des Laptops im Hallen-WLAN>:3000
+```
+
+**Am Server:** Secret `SYNC_TOKEN` (mind. 24 Zeichen, zufällig). Ohne Schlüssel lehnt der Server Laptops ab (`/api/sync/daten` → 401). Der Schlüssel wird mit Stufe 4 eingerichtet.
+
+**Anmeldung am Laptop:** „Anmelden über den Server“ → am Server mit Google anmelden und bestätigen → zurück am Laptop, dort 30 Tage angemeldet (auch ohne Internet). Am Laptop gilt die Rolle aus der Benutzerverwaltung des Servers; der Server prüft jede weitergeleitete Eingabe noch einmal.
+
 ## Backups
 
 - Jede Nacht 02:30 (Uhrzeit der VM, UTC): `/usr/local/bin/radball-backup.sh` → `backups/turnier-JJJJMMTT-hhmmss.sql.gz`.

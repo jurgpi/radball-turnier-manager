@@ -11,7 +11,10 @@
 		<p class="sub">Für Planung, Wettkampfgericht, Ergebnisse und Verwaltung. Anzeigetafel und Tabellen sind ohne Anmeldung offen.</p>
 		{#if fehler}<p class="err" role="alert">{fehler}</p>{/if}
 
-		{#if data.google}
+		{#if data.halle}
+			<a class="btn p gross" href="/auth/halle/start?ziel={encodeURIComponent(data.ziel)}">Anmelden über den Server</a>
+			<p class="note">Hallen-Laptop: Die Anmeldung läuft einmal über <code>{data.halle}</code> (mit Google). Danach bleibst du auf diesem Gerät 30 Tage angemeldet – auch ohne Internet.</p>
+		{:else if data.google}
 			<a class="btn p gross" href="/auth/google?ziel={encodeURIComponent(data.ziel)}">Mit Google anmelden</a>
 			<p class="note">Zugang hat, wer von der Administration mit seiner Google-E-Mail-Adresse eingetragen wurde.</p>
 		{:else}

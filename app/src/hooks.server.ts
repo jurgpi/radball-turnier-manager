@@ -1,16 +1,21 @@
 import { error, json, redirect, type RequestEvent } from '@sveltejs/kit';
-import type { Handle, HandleServerError } from '@sveltejs/kit/hooks';
+import type { Handle, HandleServerError, ServerInit } from '@sveltejs/kit/hooks';
+import { and, eq } from 'drizzle-orm';
 import { darf, ROLLEN, istRolle, type Recht } from '#lib/rollen.ts';
-import { sitzungLesen } from '#lib/server/auth.ts';
+import { sitzungLesen, type Angemeldet } from '#lib/server/auth.ts';
 import { alsAkteur, SYSTEM } from '#lib/server/akteur.ts';
+import { getDb, schema as t } from '#lib/server/db/index.ts';
+import { istHalle } from '#lib/server/modus.ts';
+import { schluesselOk } from '#lib/server/sync.ts';
 
 // Welches Recht braucht eine Route? null = öffentlich (Anzeigetafel, Tabellen, Live-Strom, Anmeldung).
 function benoetigt(e: RequestEvent): Recht | null {
 	const route = e.route.id;
 	const schreibt = e.request.method !== 'GET' && e.request.method !== 'HEAD';
 	if (route === null) return null; // unbekannte Pfade → 404 durch SvelteKit
+	if (route === '/auth/halle') return 'ansehen'; // Server: Anmeldung für den Hallen-Laptop bestätigen (nur angemeldet)
 	if (route.startsWith('/login') || route.startsWith('/auth') || route === '/logout') return null;
-	const oeffentlich = ['/runden/[id]/tafel', '/runden/[id]/tabellen', '/runden/[id]/info', '/runden/[id]/fan', '/runden/[id]/fan/manifest.webmanifest', '/runden/[id]/qr.svg', '/api/runden/[id]/live', '/api/version'];
+	const oeffentlich = ['/runden/[id]/tafel', '/runden/[id]/tabellen', '/runden/[id]/info', '/runden/[id]/fan', '/runden/[id]/fan/manifest.webmanifest', '/runden/[id]/qr.svg', '/api/runden/[id]/live', '/api/version', '/api/sync/daten'];
 	if (oeffentlich.includes(route)) return null;
 	if (route === '/runden/[id]/gericht' || route === '/api/spiele/[id]') return 'gericht';
 	if (route === '/runden/[id]/spielplan') return schreibt ? 'ergebnisse' : 'ansehen';
@@ -18,8 +23,29 @@ function benoetigt(e: RequestEvent): Recht | null {
 	return schreibt ? 'planung' : 'ansehen';
 }
 
+/** Server: vom Hallen-Laptop weitergeleitete Eingabe – Laptop weist sich mit dem Sync-Schlüssel aus, die Person per E-Mail. */
+async function akteurVomLaptop(e: RequestEvent): Promise<Angemeldet | null> {
+	const kopf = e.request.headers.get('x-radball-akteur');
+	if (!kopf || istHalle() || !schluesselOk(e.request.headers.get('authorization'))) return null;
+	try {
+		const { email } = JSON.parse(Buffer.from(kopf, 'base64url').toString('utf8')) as { email: string };
+		const db = await getDb();
+		const b = await db.query.benutzer.findFirst({ where: and(eq(t.benutzer.email, String(email).toLowerCase()), eq(t.benutzer.aktiv, true)) });
+		return b ? { id: b.id, name: b.name, email: b.email, rolle: b.rolle } : null;
+	} catch {
+		return null;
+	}
+}
+
+/** Laptop: Schreibzugriffe gehen an den Server – außer An-/Abmeldung, die bleiben auf dem Laptop. */
+const bleibtLokal = (route: string | null) => !route || route.startsWith('/login') || route.startsWith('/auth') || route === '/logout';
+
+export const init: ServerInit = async () => {
+	if (istHalle()) (await import('#lib/server/halle.ts')).halleStarten();
+};
+
 export const handle: Handle = async ({ event, resolve }) => {
-	const b = await sitzungLesen(event.cookies, event.url.protocol === 'https:');
+	const b = (await akteurVomLaptop(event)) ?? (await sitzungLesen(event.cookies, event.url.protocol === 'https:'));
 	event.locals.benutzer = b;
 
 	const recht = benoetigt(event);
@@ -35,6 +61,10 @@ export const handle: Handle = async ({ event, resolve }) => {
 			if (api) return json({ fehler: msg }, { status: 403 });
 			error(403, msg);
 		}
+	}
+	if (istHalle() && b && event.request.method !== 'GET' && event.request.method !== 'HEAD' && !bleibtLokal(event.route.id)) {
+		const { weiterleiten } = await import('#lib/server/halle.ts');
+		return weiterleiten(event.request, event.url, b.email);
 	}
 	return alsAkteur(b ? { name: b.name, rolle: b.rolle } : SYSTEM, () => resolve(event));
 };

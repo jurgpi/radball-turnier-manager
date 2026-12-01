@@ -6,6 +6,17 @@ export type Aenderung = { version: string; datum: string; titel: string; punkte:
 
 export const AENDERUNGEN: Aenderung[] = [
 	{
+		version: '0.9.0',
+		datum: '2026-12-01',
+		titel: 'Hallen-Laptop, Stufe 1: Spiegel',
+		punkte: [
+			'Hallen-Laptop (MODUS=halle) spiegelt den Server laufend und hört bei offenen Runden live mit (Stand, Halbzeit- und Endsignale)',
+			'Eingaben am Laptop gehen im Namen der angemeldeten Person an den Server; der Server prüft Rolle und protokolliert',
+			'Anmeldung am Laptop über den Server (Google), danach 30 Tage gültig',
+			'Uhren am Laptop laufen in Serverzeit; Abgleich nur mit Sync-Schlüssel'
+		]
+	},
+	{
 		version: '0.8.1',
 		datum: '2026-11-30',
 		titel: 'Anzeigetafel ruhiger',
