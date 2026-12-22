@@ -109,11 +109,11 @@ export function sichererZiel(ziel: string | null | undefined) {
 	return ziel && ziel.startsWith('/') && !ziel.startsWith('//') && !ziel.startsWith('/\\') ? ziel : '/';
 }
 
-export function googleUmleitung(origin: string, ziel: string, cookies: Cookies, sicher: boolean) {
+export function googleUmleitung(origin: string, ziel: string, cookies: Cookies, sicher: boolean, einladung = '') {
 	const state = zufall(16);
 	const nonce = zufall(16);
 	const verifier = zufall(48);
-	cookies.set(OAUTH_COOKIE, JSON.stringify({ state, nonce, verifier, ziel: sichererZiel(ziel) }), {
+	cookies.set(OAUTH_COOKIE, JSON.stringify({ state, nonce, verifier, ziel: sichererZiel(ziel), einladung }), {
 		path: '/auth',
 		httpOnly: true,
 		sameSite: 'lax',
@@ -141,7 +141,7 @@ export async function googleRueckkehr(url: URL, cookies: Cookies) {
 	const roh = cookies.get(OAUTH_COOKIE);
 	cookies.delete(OAUTH_COOKIE, { path: '/auth' });
 	if (!roh) throw new AnmeldeFehler('Anmeldung abgelaufen – bitte noch einmal versuchen.');
-	const o = JSON.parse(roh) as { state: string; nonce: string; verifier: string; ziel: string };
+	const o = JSON.parse(roh) as { state: string; nonce: string; verifier: string; ziel: string; einladung?: string };
 	if (url.searchParams.get('error')) throw new AnmeldeFehler('Anmeldung bei Google abgebrochen.');
 	if (url.searchParams.get('state') !== o.state) throw new AnmeldeFehler('Ungültige Anmeldung (state).');
 	const code = url.searchParams.get('code');
@@ -176,5 +176,5 @@ export async function googleRueckkehr(url: URL, cookies: Cookies) {
 		c.nonce === o.nonce;
 	if (!gueltig) throw new AnmeldeFehler('Antwort von Google ungültig.');
 	if (!c.email || !c.email_verified) throw new AnmeldeFehler('Das Google-Konto hat keine bestätigte E-Mail-Adresse.');
-	return { email: c.email, name: c.name ?? '', ziel: o.ziel };
+	return { email: c.email, name: c.name ?? '', ziel: o.ziel, einladung: o.einladung ?? '' };
 }

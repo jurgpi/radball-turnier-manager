@@ -4,6 +4,7 @@ import { getDb, schema as t } from '#lib/server/db/index.ts';
 import { protokoll } from '#lib/server/turnier.ts';
 import { ROLLEN, istRolle } from '#lib/rollen.ts';
 import { PIN_ROLLEN, pinHash } from '#lib/server/auth.ts';
+import { EINLADUNG_ROLLEN, EINLADUNG_TAGE, einladungErstellen, einladungZurueckziehen, offeneEinladungen } from '#lib/server/einladung.ts';
 import { istHalle } from '#lib/server/modus.ts';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -15,6 +16,9 @@ export const load: PageServerLoad = async ({ locals }) => {
 		liste,
 		ich: locals.benutzer!.id,
 		rollen: ROLLEN,
+		halle: istHalle(),
+		einladungen: istHalle() ? [] : await offeneEinladungen(),
+		einladungRollen: EINLADUNG_ROLLEN.map((r) => ({ rolle: r, name: ROLLEN[r] })),
 		pins: PIN_ROLLEN.map((r) => ({ rolle: r, name: ROLLEN[r], geaendert: pins.find((p) => p.rolle === r)?.geaendert ?? null }))
 	};
 };
@@ -26,6 +30,26 @@ async function laden(id: number) {
 }
 
 export const actions: Actions = {
+	einladen: async ({ request, url, locals }) => {
+		if (istHalle()) return fail(400, { fehler: 'Einladungen werden am Server erstellt.' });
+		const f = await request.formData();
+		const rolle = String(f.get('rolle'));
+		const tage = Number(f.get('tage'));
+		const notiz = String(f.get('notiz') ?? '').trim().slice(0, 60);
+		if (!(EINLADUNG_ROLLEN as readonly string[]).includes(rolle)) return fail(400, { fehler: 'Für diese Rolle gibt es keinen Einladungslink.' });
+		if (!(EINLADUNG_TAGE as readonly number[]).includes(tage)) return fail(400, { fehler: 'Bitte eine Gültigkeit wählen.' });
+		const name = ROLLEN[rolle as keyof typeof ROLLEN];
+		const { token, ablauf } = await einladungErstellen(rolle, notiz, tage, locals.benutzer!.name);
+		await protokoll('einladung.erstellen', `Einladungslink erstellt: ${name}${notiz ? ` für ${notiz}` : ''}`);
+		return { link: `${url.origin}/einladung/${token}`, linkRolle: name, linkBis: ablauf };
+	},
+	einladungLoeschen: async ({ request }) => {
+		if (istHalle()) return fail(400, { fehler: 'Einladungen werden am Server verwaltet.' });
+		const e = await einladungZurueckziehen(Number((await request.formData()).get('id')));
+		if (!e) return fail(404, { fehler: 'Diese Einladung gibt es nicht mehr – vielleicht wurde sie gerade angenommen.' });
+		await protokoll('einladung.loeschen', `Einladung zurückgezogen: ${ROLLEN[e.rolle as keyof typeof ROLLEN] ?? e.rolle}${e.notiz ? ` für ${e.notiz}` : ''}`);
+		return { ok: 'Einladung zurückgezogen – der Link funktioniert nicht mehr.' };
+	},
 	// Rollen-PIN für die Notfall-Anmeldung am Hallen-Laptop (nur am Server änderbar, wird auf den Laptop gespiegelt)
 	pin: async ({ request }) => {
 		if (istHalle()) return fail(400, { fehler: 'PINs werden am Server verwaltet.' });

@@ -1,5 +1,7 @@
 import { redirect } from '@sveltejs/kit';
 import { AnmeldeFehler, benutzerZurEmail, googleRueckkehr, sitzungAnlegen } from '#lib/server/auth.ts';
+import { einladungEinloesen } from '#lib/server/einladung.ts';
+import { ROLLEN, istRolle } from '#lib/rollen.ts';
 import { protokoll } from '#lib/server/turnier.ts';
 import type { RequestHandler } from './$types';
 
@@ -13,7 +15,15 @@ export const GET: RequestHandler = async ({ url, cookies }) => {
 		if (e instanceof AnmeldeFehler) zurueck(e.message);
 		throw e;
 	}
-	const b = await benutzerZurEmail(r.email, r.name);
+	let b = await benutzerZurEmail(r.email, r.name);
+	if (!b && r.einladung) {
+		const e = await einladungEinloesen(r.einladung, r.email, r.name);
+		if (e) {
+			b = e.benutzer;
+			const rolle = istRolle(b.rolle) ? ROLLEN[b.rolle] : b.rolle;
+			await protokoll('einladung.angenommen', `Einladung von ${e.von} angenommen: ${b.name} (${rolle})`, { id: b.id }, { name: b.name, rolle: b.rolle });
+		}
+	}
 	if (!b) {
 		await protokoll('anmeldung.abgelehnt', 'Anmeldung abgelehnt: Google-Konto nicht freigeschaltet');
 		zurueck('Dieses Google-Konto ist nicht freigeschaltet. Bitte die Turnierleitung um Zugang bitten.');

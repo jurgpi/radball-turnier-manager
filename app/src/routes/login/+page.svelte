@@ -32,7 +32,7 @@
 			{/if}
 		{:else if data.google}
 			<a class="btn p gross" href="/auth/google?ziel={encodeURIComponent(data.ziel)}">Mit Google anmelden</a>
-			<p class="note">Zugang hat, wer von der Administration mit seiner Google-E-Mail-Adresse eingetragen wurde.</p>
+			<p class="note">Zugang hat, wer von der Administration eingeladen oder mit seiner Google-E-Mail-Adresse eingetragen wurde.</p>
 		{:else}
 			<p class="note">Google-Anmeldung ist auf diesem Server noch nicht eingerichtet.</p>
 		{/if}

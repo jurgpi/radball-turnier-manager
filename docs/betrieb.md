@@ -68,7 +68,9 @@ Ohne Anmeldung offen: Anzeigetafel, Tabellen, Live-Strom. Alles andere braucht e
    ```powershell
    powershell -File tools\azure-google-anmeldung.ps1
    ```
-5. Mit einer der Administrator-Adressen anmelden, unter **Benutzer** alle weiteren Personen mit Rolle eintragen.
+5. Mit einer der Administrator-Adressen anmelden, unter **Benutzer** alle weiteren Personen einladen oder mit Rolle eintragen.
+
+**Einladungslinks** (Benutzer → Einladen): Rolle und Gültigkeit (1, 7 oder 30 Tage) wählen, Link verschicken. Die Person öffnet ihn, meldet sich mit Google an und ist damit eingetragen. Jeder Link gilt für eine Person und wird beim Annehmen verbraucht; bloßes Öffnen (auch die Vorschau im Messenger) verbraucht ihn nicht. Wer den Link hat, kann ihn annehmen – daher nur direkt an die Person schicken; offene Links lassen sich zurückziehen. Für die Administration gibt es keine Links (Rolle danach unter Benutzer ändern). Eine Einladung ändert keine bestehende Rolle und hebt keine Sperre auf. Gespeichert wird nur ein Hash des Links.
 
 Lokal (Entwicklung) gibt es auf `/login` zusätzlich eine Test-Anmeldung je Rolle ohne Google. Für Google lokal die Umgebungsvariablen `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` und `ADMIN_EMAILS` vor dem Start von `npm run dev` in der Shell setzen.
 

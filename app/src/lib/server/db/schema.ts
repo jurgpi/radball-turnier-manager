@@ -185,6 +185,17 @@ export const rollenPin = pgTable('rollen_pin', {
 	geaendert: timestamp('geaendert', { withTimezone: true }).notNull().defaultNow()
 });
 
+/** Offene Einladungslinks (nur Server, nicht auf den Laptop gespiegelt). Nur der Hash des Links; beim Einlösen wird die Zeile gelöscht. */
+export const einladung = pgTable('einladung', {
+	id: serial('id').primaryKey(),
+	hash: text('hash').notNull().unique(),
+	rolle: text('rolle').notNull(),
+	/** Für wen? Nur zur Erinnerung in der Verwaltung, nicht auf der Einladungsseite */
+	notiz: text('notiz').notNull().default(''),
+	erstelltVon: text('erstellt_von').notNull().default(''),
+	ablauf: timestamp('ablauf', { withTimezone: true }).notNull()
+});
+
 /** Ereignis-Protokoll: Grundlage für den Abgleich Laptop ⇄ Server und das Änderungsprotokoll. Wird nur ergänzt. */
 export const ereignis = pgTable('ereignis', {
 	id: serial('id').primaryKey(),

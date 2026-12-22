@@ -6,17 +6,78 @@
 	const rollen = $derived(Object.entries(data.rollen));
 	const datum = (d: Date | null) => (d ? new Date(d).toLocaleString('de-AT', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Europe/Vienna' }) : '–');
 	// Rolle direkt beim Auswählen speichern
+	// Einladungslink weitergeben
+	const link = $derived(form && 'link' in form ? { url: String(form.link), rolle: String(form.linkRolle), bis: form.linkBis as Date } : null);
+	const text = $derived(link ? `Einladung zum Radball Turniermanager als ${link.rolle}. Bitte den Link öffnen und mit Google anmelden (gültig bis ${datum(link.bis)}, für eine Person):` : '');
+	let kopiert = $state('');
+	let feld = $state<HTMLInputElement>();
+	const kannTeilen = typeof navigator !== 'undefined' && 'share' in navigator;
+	$effect(() => {
+		if (link) feld?.scrollIntoView({ block: 'center' });
+	});
+	async function kopieren() {
+		if (!link) return;
+		try {
+			await navigator.clipboard.writeText(link.url);
+			kopiert = link.url;
+		} catch {
+			feld?.select(); // ohne Zugriff auf die Zwischenablage: markieren, dann Strg+C
+		}
+	}
+	const teilen = () => link && navigator.share({ title: 'Radball Turniermanager', text, url: link.url }).catch(() => {});
 	const absenden = (e: Event) => (e.currentTarget as HTMLSelectElement).form?.requestSubmit();
 </script>
 
 <div class="page">
 	<div class="bar"><h1>Benutzer</h1></div>
-	<p class="sub">Anmelden kann sich nur, wer hier mit seiner Google-E-Mail-Adresse eingetragen ist. Anzeigetafel und Tabellen brauchen keine Anmeldung.</p>
+	<p class="sub">Anmelden kann sich nur, wer eingeladen wurde oder hier mit seiner Google-E-Mail-Adresse eingetragen ist. Anzeigetafel und Tabellen brauchen keine Anmeldung.</p>
 	{#if form?.fehler}<p class="err" role="alert">{form.fehler}</p>{/if}
 	{#if form?.ok}<p class="meldung" role="status">{form.ok}</p>{/if}
 
+	{#if !data.halle}
+		<section class="panel">
+			<h2>Einladen</h2>
+			<p class="sub">Link erstellen und verschicken. Die Person meldet sich damit mit ihrem Google-Konto an und bekommt die gewählte Rolle. Jeder Link gilt für eine Person.</p>
+			<form method="POST" action="?/einladen" use:enhance class="felder drei">
+				<label>Rolle
+					<select name="rolle">{#each data.einladungRollen as r (r.rolle)}<option value={r.rolle}>{r.name}</option>{/each}</select>
+				</label>
+				<label>Gültig
+					<select name="tage"><option value="1">1 Tag</option><option value="7" selected>7 Tage</option><option value="30">30 Tage</option></select>
+				</label>
+				<label>Für wen? (nur für dich) <input name="notiz" maxlength="60" autocomplete="off" placeholder="z. B. Zeitnehmer Dornbirn" /></label>
+				<button class="p">Link erstellen</button>
+			</form>
+			{#if link}
+				<div class="link" role="status">
+					<b>Link für {link.rolle}, gültig bis {datum(link.bis)}</b>
+					<input readonly value={link.url} bind:this={feld} onfocus={(e) => e.currentTarget.select()} aria-label="Einladungslink" />
+					<div class="bar">
+						<button type="button" class="p" onclick={kopieren}>{kopiert === link.url ? 'Kopiert' : 'Link kopieren'}</button>
+						{#if kannTeilen}<button type="button" onclick={teilen}>Teilen</button>{/if}
+						<a class="btn" href="https://wa.me/?text={encodeURIComponent(`${text} ${link.url}`)}" target="_blank" rel="noopener noreferrer">WhatsApp</a>
+						<a class="btn" href="mailto:?subject={encodeURIComponent('Einladung zum Radball Turniermanager')}&body={encodeURIComponent(`${text}\n\n${link.url}`)}">E-Mail</a>
+					</div>
+					<small>Jetzt kopieren oder verschicken: Der Link wird aus Sicherheitsgründen nur dieses eine Mal angezeigt.</small>
+				</div>
+			{/if}
+			{#if data.einladungen.length}
+				<div>
+					<h3>Offene Einladungen</h3>
+					{#each data.einladungen as e (e.id)}
+						<form method="POST" action="?/einladungLoeschen" use:enhance class="row">
+							<input type="hidden" name="id" value={e.id} />
+							<span><b>{data.rollen[e.rolle as keyof typeof data.rollen] ?? e.rolle}</b>{e.notiz ? ` · ${e.notiz}` : ''}<small>gültig bis {datum(e.ablauf)}, von {e.von}</small></span>
+							<button class="sm">Zurückziehen</button>
+						</form>
+					{/each}
+				</div>
+			{/if}
+		</section>
+	{/if}
+
 	<form method="POST" action="?/anlegen" use:enhance class="panel neu">
-		<h3>Neuen Benutzer eintragen</h3>
+		<h3>Oder direkt eintragen</h3>
 		<div class="felder">
 			<label>Name <input name="name" required autocomplete="off" /></label>
 			<label>Google-E-Mail <input name="email" type="email" required autocomplete="off" /></label>
@@ -88,7 +149,12 @@
 	.pinrolle { display: flex; flex-direction: column; }
 	.pinrolle small { color: var(--grau); }
 	.felder { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) auto auto; gap: 10px; align-items: end; }
-	@media (max-width: 760px) { .felder { grid-template-columns: minmax(0, 1fr); } }
+	.felder.drei { grid-template-columns: auto auto minmax(0, 1fr) auto; }
+	.link { background: var(--en-h); border-radius: 10px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+	.link input { width: 100%; font-family: var(--mono); font-size: 13px; }
+	.link small, .row small { color: var(--grau); }
+	.row small { display: block; }
+	@media (max-width: 760px) { .felder, .felder.drei { grid-template-columns: minmax(0, 1fr); } }
 	label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--grau); }
 	.panel { overflow-x: auto; }
 	.mail { word-break: break-all; }

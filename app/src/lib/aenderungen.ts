@@ -6,6 +6,16 @@ export type Aenderung = { version: string; datum: string; titel: string; punkte:
 
 export const AENDERUNGEN: Aenderung[] = [
 	{
+		version: '0.17.0',
+		datum: '2026-12-22',
+		titel: 'Einladungslinks',
+		punkte: [
+			'Benutzer: Einladungslink mit Rolle erstellen und per WhatsApp, E-Mail oder Teilen verschicken; die Person meldet sich mit Google an und ist eingetragen',
+			'Jeder Link gilt für eine Person und 1, 7 oder 30 Tage; offene Einladungen lassen sich zurückziehen',
+			'Keine Links für die Administration; bestehende Rollen und Sperren bleiben unverändert'
+		]
+	},
+	{
 		version: '0.16.0',
 		datum: '2026-12-22',
 		titel: 'Verwaltung und Fan-App aufgefrischt',
