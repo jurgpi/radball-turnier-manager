@@ -4,6 +4,8 @@
 	import { invalidateAll } from '$app/navigation';
 	import { uhrzeit } from '#lib/domain/zeitplan.ts';
 	import { liveVerbindung } from '#lib/client/live.svelte.ts';
+	import Icon from '#lib/Icon.svelte';
+	import RundenKopf from '#lib/RundenKopf.svelte';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -110,17 +112,16 @@
 <svelte:window onpointermove={bewegen} onpointerup={loslassen} onpointercancel={loslassen} />
 
 <div class="page">
-	<div class="bar"><a href="/runden/{data.runde.id}" class="btn sm">← Planung</a></div>
-	<div class="bar">
-		<h1>Zeitplan · {data.runde.nr}. Runde {data.runde.ort}</h1>
-		<span class="sp"></span>
-		{#if spaet > 0}<span class="pill d">bis zu {spaet} min später als geplant</span>{:else}<span class="pill l">im Plan</span>{/if}
-		{#if data.darfPlanen}
-			<form method="POST" action="?/anpassen" use:enhance><button disabled={spaet === 0}>Plan an Verspätung anpassen</button></form>
-		{/if}
-	</div>
+	<RundenKopf runde={data.runde} seite="zeitplan">
+		{#snippet rechts()}
+			{#if spaet > 0}<span class="pill d">bis zu {spaet} min später als geplant</span>{:else}<span class="pill l">im Plan</span>{/if}
+			{#if data.darfPlanen && spaet > 0}
+				<form method="POST" action="?/anpassen" use:enhance><button class="p">Plan an Verspätung anpassen</button></form>
+			{/if}
+		{/snippet}
+	</RundenKopf>
 	{#if form?.fehler}<p class="err" role="alert">{form.fehler}</p>{/if}
-	{#if form?.ok}<p class="pill l" role="status">{form.ok}</p>{/if}
+	{#if form?.ok}<p class="meldung" role="status">{form.ok}</p>{/if}
 	{#if data.runde.manuell}
 		<div class="manuell">
 			<span><b>Reihenfolge von Hand angepasst.</b> Bei Änderungen an Beginn, Pausen oder Spielzeiten bleibt sie erhalten, nur die Zeiten werden neu gerechnet. Neue Spiele, eine andere Feldanzahl oder Gruppenreihenfolge planen automatisch neu.</span>
@@ -133,7 +134,7 @@
 	{/if}
 	<p class="sub">
 		<b>Plan</b> = ausgehängte Zeit · <b>Neu</b> = voraussichtlich, aus Anpfiff, Abpfiff und laufender Uhr.
-		{#if data.darfPlanen}Offene Spiele am Griff <span aria-hidden="true">⠿</span> ziehen oder mit ↑ ↓ verschieben – die Zeiten werden danach neu geplant.{/if}
+		{#if data.darfPlanen}Offene Spiele am Griff ziehen oder mit ↑ ↓ verschieben – die Zeiten werden danach neu geplant.{/if}
 	</p>
 
 	<form
@@ -174,7 +175,7 @@
 							>
 								<span class="griff">
 									{#if data.darfPlanen && offen(z)}
-										<button type="button" class="ziehgriff" aria-label="{z.gruppe} Spiel {z.nr} verschieben" onpointerdown={(ev) => greifen(ev, fi + 1, z.id)}>⠿</button>
+										<button type="button" class="ziehgriff" aria-label="{z.gruppe} Spiel {z.nr} verschieben" onpointerdown={(ev) => greifen(ev, fi + 1, z.id)}><Icon name="griff" /></button>
 									{/if}
 								</span>
 								<span class="zt" class:alt={v !== 0 && offen(z)}>{uhrzeit(z.plan)}</span>
@@ -187,8 +188,8 @@
 									{#if z.status === 'beendet'}<b>{z.ergebnis}</b>
 									{:else if z.status === 'laeuft'}<span class="pill l">läuft</span>
 									{:else if data.darfPlanen}
-										<button type="button" class="sm" aria-label="{z.gruppe} Spiel {z.nr} früher" onclick={() => pfeil(fi + 1, z.id, -1)}>↑</button>
-										<button type="button" class="sm" aria-label="{z.gruppe} Spiel {z.nr} später" onclick={() => pfeil(fi + 1, z.id, 1)}>↓</button>
+										<button type="button" class="icon" aria-label="{z.gruppe} Spiel {z.nr} früher" onclick={() => pfeil(fi + 1, z.id, -1)}><Icon name="hoch" groesse={16} /></button>
+										<button type="button" class="icon" aria-label="{z.gruppe} Spiel {z.nr} später" onclick={() => pfeil(fi + 1, z.id, 1)}><Icon name="runter" groesse={16} /></button>
 									{/if}
 								</span>
 							</div>
@@ -209,10 +210,12 @@
 	.manuell { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; background: var(--en-h); border-radius: 8px; padding: 10px 12px; font-size: 14px; }
 	.manuell span { flex: 1; min-width: 260px; }
 	.felder { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); }
-	.felder.eins { grid-template-columns: minmax(0, 760px); }
-	.liste { display: grid; grid-template-columns: 34px auto auto minmax(0, 1fr) auto; column-gap: 10px; align-items: center; }
+	.felder.eins { grid-template-columns: minmax(0, 1fr); }
+	.liste { display: grid; grid-template-columns: 34px auto auto minmax(0, 1fr) auto; align-items: stretch; }
 	.liste.sendet { opacity: 0.6; }
 	.zeile, .pause { display: contents; }
+	.kopfz, .zeile > span { padding-right: 12px; }
+	.kopfz:last-of-type, .zeile > .rechts { padding-right: 0; }
 	.zeile > span { padding-block: 6px; border-bottom: 1px solid var(--line); min-height: 44px; display: flex; align-items: center; gap: 6px; }
 	.zeile.zieht > span { background: var(--en-h); }
 	.zeile.fertig > span { color: var(--grau); }
@@ -225,23 +228,7 @@
 	.spiel { min-width: 0; flex-wrap: wrap; }
 	.paar { overflow-wrap: anywhere; }
 	.rechts { justify-content: flex-end; }
-	.ziehgriff { touch-action: none; cursor: grab; font-size: 18px; padding: 6px 8px; line-height: 1; border-color: transparent; background: transparent; }
+	.ziehgriff { touch-action: none; cursor: grab; padding: 7px 5px; color: var(--grau); border-color: transparent; background: transparent; }
 	.zeile.zieht .ziehgriff { cursor: grabbing; }
 	.voll { grid-column: 1 / -1; }
-	.sp { flex: 1; }
-	/* Gruppenfarben */
-	.pill.g0 { background: #e3ecfa; color: #1f4d9a; }
-	.pill.g1 { background: #e3f3e9; color: #2e7d4f; }
-	.pill.g2 { background: #fcf1d8; color: #8a5a00; }
-	.pill.g3 { background: #f6e6f1; color: #8e2c6c; }
-	.pill.g4 { background: #e2f4f6; color: #12636e; }
-	.pill.g5 { background: #efe9f9; color: #5b3a9a; }
-	@media (prefers-color-scheme: dark) {
-		.pill.g0 { background: #18294a; color: #9dbef7; }
-		.pill.g1 { background: #12321f; color: #7bd3a0; }
-		.pill.g2 { background: #3a2c0c; color: #f2c46a; }
-		.pill.g3 { background: #3a1830; color: #f0a5d3; }
-		.pill.g4 { background: #0f3136; color: #7fd6e0; }
-		.pill.g5 { background: #2a2045; color: #c3aef2; }
-	}
 </style>

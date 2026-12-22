@@ -23,9 +23,9 @@
 
 <div class="wrap">
 	<header class="kopf">
-		<a href="/" class="marke">Radball Turniermanager</a>
-		<span class="pill d">Entwicklungsstand</span>
-		{#if b}<a class="pill n versionlink" href="/version" title="Version und Änderungen">v{VERSION.nummer}</a>{/if}
+		<a href="/" class="marke"><img src="/icon.svg" alt="" width="34" height="34" />Radball Turniermanager</a>
+		<span class="pill stand">Entwicklungsstand</span>
+		{#if b}<a class="versionlink" href="/version" title="Version und Änderungen">v{VERSION.nummer}</a>{/if}
 		<span class="sp"></span>
 		{#if b}
 			{#if darf(b.rolle, 'verwaltung')}
@@ -49,13 +49,22 @@
 		align-items: center;
 		gap: 12px;
 		padding-block: 12px;
-		border-bottom: 1px solid var(--line);
+		flex-wrap: wrap;
+		color: #fff;
+		background: var(--band);
+		/* Band über die ganze Fensterbreite, Inhalt bleibt in der Spalte */
+		box-shadow: 0 0 0 100vmax var(--band);
+		clip-path: inset(0 -100vmax);
 	}
-	.kopf { flex-wrap: wrap; }
+	.kopf :global(.btn), .kopf button { background: transparent; border-color: rgb(255 255 255 / 0.35); color: #fff; }
+	.kopf :global(.btn:hover), .kopf button:hover { background: rgb(255 255 255 / 0.12); border-color: #fff; }
+	.kopf :global(:focus-visible) { outline-color: #f2b33d; }
+	.stand { background: #f2b33d; color: #0c1e44; }
 	.sp { flex: 1; }
 	.wer { display: flex; flex-direction: column; line-height: 1.15; font-weight: 600; font-size: 14px; }
-	.wer small { color: var(--grau); font-weight: 400; font-size: 12px; }
-	.versionlink { text-decoration: none; }
+	.wer small { color: #cfe0fb; font-weight: 400; font-size: 12px; }
+	.versionlink { color: #cfe0fb; font-size: 13px; font-weight: 500; text-decoration: none; }
+	.versionlink:hover { color: #fff; text-decoration: underline; text-underline-offset: 3px; }
 	.version-ecke {
 		position: fixed;
 		right: 4px;
@@ -63,7 +72,7 @@
 		z-index: 50;
 		font: 500 10px/1 var(--mono);
 		color: #8a94a8;
-		opacity: 0.6;
+		opacity: 0.8;
 		pointer-events: none;
 		user-select: none;
 	}
@@ -71,8 +80,13 @@
 	.marke {
 		font-family: var(--display);
 		font-weight: 800;
-		font-size: 24px;
-		color: var(--fg);
+		font-size: 26px;
+		display: inline-flex;
+		align-items: center;
+		gap: 10px;
+		color: #fff;
 		text-decoration: none;
 	}
+	.marke img { border-radius: 9px; box-shadow: 0 0 0 1px rgb(255 255 255 / 0.3); }
+	@media (max-width: 600px) { .stand, .wer { display: none; } .marke { font-size: 22px; } .kopf { row-gap: 8px; } .kopf .sp { flex-basis: 100%; height: 0; margin-top: -8px; } }
 </style>

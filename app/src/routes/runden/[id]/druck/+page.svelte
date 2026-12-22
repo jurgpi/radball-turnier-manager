@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { uhrzeit } from '#lib/domain/zeitplan.ts';
+	import RundenKopf from '#lib/RundenKopf.svelte';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -81,10 +82,10 @@
 {#snippet kaestchen()}<span class="sh-box"></span>{/snippet}
 
 <div class="page">
+	<div class="druck-ctl"><RundenKopf runde={r} seite="druck" /></div>
 	<div class="druck-ctl panel">
 		<div class="bar">
-			<a href="/runden/{r.id}" class="btn sm">← Planung</a>
-			<h1>Druck</h1>
+			<h2>Bögen drucken</h2>
 			<span class="sp"></span>
 			<button class="p" onclick={() => window.print()}>Drucken / als PDF speichern</button>
 		</div>

@@ -13,7 +13,7 @@
 	<div class="bar"><h1>Benutzer</h1></div>
 	<p class="sub">Anmelden kann sich nur, wer hier mit seiner Google-E-Mail-Adresse eingetragen ist. Anzeigetafel und Tabellen brauchen keine Anmeldung.</p>
 	{#if form?.fehler}<p class="err" role="alert">{form.fehler}</p>{/if}
-	{#if form?.ok}<p class="pill l" role="status">{form.ok}</p>{/if}
+	{#if form?.ok}<p class="meldung" role="status">{form.ok}</p>{/if}
 
 	<form method="POST" action="?/anlegen" use:enhance class="panel neu">
 		<h3>Neuen Benutzer eintragen</h3>

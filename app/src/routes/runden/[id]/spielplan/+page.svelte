@@ -2,6 +2,7 @@
 	import { enhance } from '$app/forms';
 	import type { SubmitFunction } from '$app/forms';
 	import { uhrzeit } from '#lib/domain/zeitplan.ts';
+	import RundenKopf from '#lib/RundenKopf.svelte';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -24,19 +25,9 @@
 </script>
 
 <div class="page">
-	<div class="bar"><a href="/runden/{r.id}" class="btn sm">← Planung</a></div>
-	<div class="bar">
-		<h1>Spielplan · {r.nr}. Runde {r.ort}</h1><span class="sp"></span>
-		<a class="btn" href="/runden/{r.id}/tabellen">Tabellen</a>
-		<a class="btn" href="/runden/{r.id}/zeitplan">Zeitplan</a>
-		<a class="btn" href="/runden/{r.id}/druck">Druck</a>
-		<a class="btn" href="/runden/{r.id}/gericht">Wettkampfgericht</a>
-		<a class="btn" href="/runden/{r.id}/tafel" target="_blank" rel="noopener">Anzeigetafel ↗</a>
-		<a class="btn" href="/runden/{r.id}/info" target="_blank" rel="noopener">Infoscreen ↗</a>
-		<a class="btn" href="/runden/{r.id}/fan" target="_blank" rel="noopener">Fan-App ↗</a>
-	</div>
+	<RundenKopf runde={r} seite="spielplan" />
 	{#if form?.fehler}<p class="err" role="alert">{form.fehler}</p>{/if}
-	{#if form?.ok}<p class="pill l" role="status">{form.ok}</p>{/if}
+	{#if form?.ok}<p class="meldung" role="status">{form.ok}</p>{/if}
 
 	<div class="panel scroll">
 		<table>
@@ -48,7 +39,7 @@
 					<tr class:weg={s.gestrichen}>
 						<td class="zeit">{uhrzeit(s.start)}</td>
 						{#if mehrFelder}<td>{s.feld}</td>{/if}
-						<td>{s.gruppe}</td>
+						<td><span class="pill g{s.farbe}">{s.gruppe}</span></td>
 						<td>{s.nr}</td>
 						<td class="paar">{s.heim.name} – {s.gast.name}</td>
 						<td class="n">
@@ -167,6 +158,8 @@
 </div>
 
 <style>
+	.paar { font-weight: 500; }
+	tbody tr:hover td { background: var(--fl); }
 	.zeit { font-family: var(--mono); font-weight: 700; }
 	.erg { display: inline-flex; gap: 4px; align-items: center; }
 	.erg input { width: 52px; }

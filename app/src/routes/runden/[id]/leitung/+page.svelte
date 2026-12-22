@@ -7,6 +7,8 @@
 	import { liveVerbindung } from '#lib/client/live.svelte.ts';
 	import type { LiveStand } from '#lib/server/live.ts';
 	import { darf } from '#lib/rollen.ts';
+	import Icon from '#lib/Icon.svelte';
+	import RundenKopf from '#lib/RundenKopf.svelte';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -41,27 +43,20 @@
 	);
 </script>
 
-<svelte:head><title>Turnierleitung · Radball Turniermanager</title></svelte:head>
-
 <div class="page">
-	<div class="bar">
-		<a href="/runden/{rundeId}" class="btn sm">← Planung</a>
-		<span class="sp"></span>
-		<span class="pill {z.verbunden ? 'l' : 'x'}">{z.verbunden ? 'live verbunden' : 'keine Verbindung'}</span>
-	</div>
-
 	{#if !stand}
 		<p class="sub">Verbinde …</p>
 	{:else}
-		<div class="bar">
-			<h1>Turnierleitung · {stand.runde.nr}. Runde {stand.runde.ort}</h1>
-			<span class="sp"></span>
-			<span class="pill n">{fertig} von {gesamt} Spielen beendet</span>
+		<RundenKopf runde={stand.runde} seite="leitung">
+			{#snippet rechts()}<span class="pill {z.verbunden ? 'l' : 'x'}">{z.verbunden ? 'live verbunden' : 'keine Verbindung'}</span>{/snippet}
+		</RundenKopf>
+		<p class="lage">
+			<span><b>{fertig} von {gesamt}</b> Spielen beendet</span>
 			{#if stand.ende.prognose !== null}
-				<span class="pill {endeVerzug >= 1 ? 'd' : 'l'}">Turnierende {uhrzeit(stand.ende.prognose)}{#if stand.ende.plan !== null} (Plan {uhrzeit(stand.ende.plan)}){/if}</span>
+				<span class:spaet={endeVerzug >= 1}>Turnierende <b>{uhrzeit(stand.ende.prognose)}</b>{stand.ende.plan !== null ? ` (Plan ${uhrzeit(stand.ende.plan)})` : ''}</span>
 			{/if}
-		</div>
-		{#if page.form?.ok}<p class="pill l" role="status">{page.form.ok}</p>{/if}
+		</p>
+		{#if page.form?.ok}<p class="meldung" role="status">{page.form.ok}</p>{/if}
 		{#if stand.halle && !stand.halle.online}
 			<p class="hinweis"><b>Hallen-Laptop ohne Server</b> – der Spielbetrieb läuft am Laptop weiter{stand.halle.offen ? `, ${stand.halle.offen} Spiele warten aufs Übertragen` : ''}.</p>
 		{/if}
@@ -92,15 +87,15 @@
 					{#if s}
 						{@const u = uhrVon(s)}
 						<p class="sub">{s.gruppe} · Spiel {s.nr} · Plan {uhrzeit(s.start)}{#if s.phase === 'geplant' && verzug(s) >= 1} · neu {uhrzeit(s.prognose)}{/if}</p>
-						<div class="spielstand">
+						<div class="brett">
 							<span class="team">{s.heim}</span>
 							<span class="tore">{s.toreHeim} : {s.toreGast}</span>
-							<span class="team r">{s.gast}</span>
+							<span class="team">{s.gast}</span>
+							<span class="uhr" class:laeuft={u.laeuft}>{u.text}</span>
 						</div>
-						<div class="uhr" class:laeuft={u.laeuft}>{u.text}</div>
 						<div class="bar">
 							<a class="btn p" href="/runden/{rundeId}/gericht?feld={f.feld}">Wettkampfgericht</a>
-							<a class="btn" href="/runden/{rundeId}/tafel?feld={f.feld}" target="_blank" rel="noopener">Anzeigetafel ↗</a>
+							<a class="btn" href="/runden/{rundeId}/tafel?feld={f.feld}" target="_blank" rel="noopener">Anzeigetafel <Icon name="extern" groesse={14} /></a>
 						</div>
 					{:else}
 						<p class="sub">Alle Spiele{mehrFelder ? ' auf diesem Feld' : ''} sind beendet.</p>
@@ -139,16 +134,6 @@
 					<div class="row"><span>{mmss(e.spielzeitMs)} · {e.halbzeit}. HZ · {s.gruppe}</span><span>{e.art === 'tor' ? 'Tor' : e.detail} {name(s, e.seite)}</span></div>
 				{:else}<p class="sub">Noch keine Tore oder Strafen in den laufenden Spielen.</p>{/each}
 			</section>
-			<section class="panel">
-				<h2>Weiter zu</h2>
-				<div class="links">
-					<a class="btn" href="/runden/{rundeId}/zeitplan">Zeitplan</a>
-					<a class="btn" href="/runden/{rundeId}/spielplan">Spielplan &amp; Korrekturen</a>
-					<a class="btn" href="/runden/{rundeId}/druck">Druck</a>
-					<a class="btn" href="/runden/{rundeId}/info" target="_blank" rel="noopener">Infoscreen ↗</a>
-					<a class="btn" href="/runden/{rundeId}/fan" target="_blank" rel="noopener">Fan-App ↗</a>
-				</div>
-			</section>
 		</div>
 	{/if}
 </div>
@@ -160,12 +145,16 @@
 	.felder { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr)); }
 	.feld { position: relative; overflow: hidden; }
 	.kopf { display: flex; align-items: center; gap: 8px; }
-	.spielstand { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 10px; align-items: center; }
-	.team { font-weight: 600; overflow-wrap: anywhere; }
-	.team.r { text-align: right; }
-	.tore { font-family: var(--display); font-weight: 800; font-size: 34px; }
-	.uhr { font-family: var(--mono); font-size: 26px; font-weight: 700; text-align: center; color: var(--grau); }
-	.uhr.laeuft { color: var(--en); }
+	.lage { display: flex; flex-wrap: wrap; gap: 4px 28px; margin: 0; color: var(--grau); }
+	.lage b { color: var(--fg); font-variant-numeric: tabular-nums; }
+	.lage .spaet b { color: var(--warn); }
+	/* Spielstand wie auf der Anzeigetafel */
+	.brett { background: #0c1e44; color: #fff; border-radius: 10px; padding: 18px 16px 14px; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 4px 16px; align-items: center; text-align: center; }
+	.team { font-family: var(--display); font-weight: 600; font-size: 24px; line-height: 1.1; overflow-wrap: anywhere; }
+	.tore { font-family: var(--display); font-weight: 800; font-size: 52px; line-height: 1; }
+	.uhr { grid-column: 1 / -1; font-family: var(--mono); font-size: 24px; font-weight: 700; color: #9dbef7; }
+	.uhr.laeuft { color: #f2b33d; }
+	.naechst:last-child { border-bottom: 0; }
 	.naechst { display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; gap: 8px; align-items: center; font-size: 14px; padding: 4px 0; border-bottom: 1px solid var(--line); }
 	.zt { font-family: var(--mono); }
 	.zt.alt { color: var(--grau); text-decoration: line-through; }
@@ -175,7 +164,6 @@
 	.balken { height: 8px; background: var(--line); border-radius: 4px; overflow: hidden; }
 	.balken i { display: block; height: 100%; background: var(--ok); }
 	.zahl { font-family: var(--mono); font-size: 13px; color: var(--grau); }
-	.links { display: flex; flex-wrap: wrap; gap: 6px; }
 	.band { position: absolute; inset: 0 0 auto 0; padding: 6px; text-align: center; font-weight: 800; text-transform: uppercase; letter-spacing: 0.08em; color: #0c1e44; }
 	.fc1 { background: #f2b33d; } .fc2 { background: #4fc3f7; } .fc3 { background: #f48fb1; }
 </style>

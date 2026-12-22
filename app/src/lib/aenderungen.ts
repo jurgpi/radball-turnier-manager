@@ -6,6 +6,18 @@ export type Aenderung = { version: string; datum: string; titel: string; punkte:
 
 export const AENDERUNGEN: Aenderung[] = [
 	{
+		version: '0.16.0',
+		datum: '2026-12-22',
+		titel: 'Verwaltung und Fan-App aufgefrischt',
+		punkte: [
+			'Verwaltung: gleiche Reiter auf allen Seiten einer Runde, blauer Kopf, Startseite führt direkt zu den Runden',
+			'Planung: Gruppenkarten zeigen zuerst die Mannschaften, Spielzeiten sind aufklappbar; vor dem Löschen einer Gruppe wird nachgefragt',
+			'Tabellen: Tore und Punkte sind nicht mehr abgeschnitten, der erste Platz ist hervorgehoben',
+			'Turnierleitung: Spielstand im Stil der Anzeigetafel; Spielplan mit Gruppenfarben',
+			'Fan-App: laufende Spiele im Stil der Anzeigetafel, Mannschaften mit vollem Namen untereinander, einheitliche Symbole'
+		]
+	},
+	{
 		version: '0.15.0',
 		datum: '2026-12-01',
 		titel: 'Erinnerungen und Installer zum Herunterladen',

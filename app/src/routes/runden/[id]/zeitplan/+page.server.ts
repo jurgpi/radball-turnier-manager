@@ -29,7 +29,7 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 	}));
 	const gestrichen = r.gruppen.flatMap((g) => g.spiele.filter((s) => s.gestrichen || s.nichtAngetreten).map((s) => ({ id: s.id, gruppe: g.name, nr: s.nr })));
 	return {
-		runde: { id: r.id, nr: r.nr, ort: r.ort, felder: r.felder, beginn: r.beginn, manuell: r.manuellSortiert },
+		runde: { id: r.id, nr: r.nr, ort: r.ort, datum: r.datum, felder: r.felder, beginn: r.beginn, manuell: r.manuellSortiert },
 		felder,
 		pausen: r.pausen.map((p) => ({ beginn: hhmm(p.beginn), dauer: p.dauer, name: p.bezeichnung })),
 		gestrichen,

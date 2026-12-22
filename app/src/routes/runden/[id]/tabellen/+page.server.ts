@@ -29,5 +29,5 @@ export const load: PageServerLoad = async ({ params, url }) => {
 			dq: g.mannschaften.filter((m) => m.dq).map((m) => ({ name: m.mannschaft.name, modus: m.dq, grund: m.dqGrund ?? '' }))
 		};
 	});
-	return { runde: { id: runde.id, nr: runde.nr, ort: runde.ort }, gruppen, gesamt };
+	return { runde: { id: runde.id, nr: runde.nr, ort: runde.ort, datum: runde.datum }, gruppen, gesamt };
 };

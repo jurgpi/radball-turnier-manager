@@ -16,7 +16,7 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 	const runde = await ladeRunde(Number(params.id));
 	if (!runde) error(404, 'Runde nicht gefunden');
 	const spiele = runde.gruppen
-		.flatMap((g) => g.spiele.map((s) => ({ ...s, gruppe: g.name, dauer: 2 * g.halbzeit + g.halbzeitpause })))
+		.flatMap((g, i) => g.spiele.map((s) => ({ ...s, gruppe: g.name, farbe: i % 6, dauer: 2 * g.halbzeit + g.halbzeitpause })))
 		.sort((a, b) => a.start - b.start || a.feld - b.feld);
 	const gruppen = runde.gruppen.map((g) => ({
 		id: g.id,
@@ -24,7 +24,7 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 		mannschaften: g.mannschaften.map((m) => ({ id: m.mannschaftId, name: m.mannschaft.name, dq: m.dq, grund: m.dqGrund }))
 	}));
 	return {
-		runde: { id: runde.id, nr: runde.nr, ort: runde.ort, felder: runde.felder, bewerbId: runde.bewerbId, toreNichtantreten: runde.toreNichtantreten },
+		runde: { id: runde.id, nr: runde.nr, ort: runde.ort, datum: runde.datum, felder: runde.felder, bewerbId: runde.bewerbId, toreNichtantreten: runde.toreNichtantreten },
 		spiele,
 		gruppen,
 		darfKorrigieren: darf(locals.benutzer?.rolle, 'ergebnisse')

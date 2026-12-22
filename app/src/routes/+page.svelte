@@ -1,22 +1,40 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
+	import Icon from '#lib/Icon.svelte';
+	import RundenDatum from '#lib/RundenDatum.svelte';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
-	const datum = (iso: string) => new Date(iso + 'T00:00').toLocaleDateString('de-AT');
+	const wann = (iso: string) => new Date(iso + 'T12:00').toLocaleDateString('de-AT', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+	const heute = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Vienna' }).format(new Date());
 </script>
 
 <div class="page">
 	<h1>Bewerbe</h1>
 
 	{#each data.bewerbe as b (b.id)}
-		<a class="panel karte" href="/bewerbe/{b.id}">
-			<div class="bar"><h2>{b.name}</h2><span class="sp"></span><span class="pill n">{b.runden.length} {b.runden.length === 1 ? 'Runde' : 'Runden'}</span></div>
-			{#if b.veranstalter}<p class="sub">{b.veranstalter}</p>{/if}
+		<section class="panel bewerb">
 			<div class="bar">
-				{#each b.runden as r (r.id)}<span class="pill n">{r.nr}. Runde · {r.ort} · {datum(r.datum)}</span>{/each}
+				<div>
+					<h2>{b.name}</h2>
+					{#if b.veranstalter}<p class="sub">{b.veranstalter}</p>{/if}
+				</div>
+				<span class="sp"></span>
+				<a class="btn" href="/bewerbe/{b.id}">Bewerb verwalten</a>
 			</div>
-		</a>
+			<ul class="runden">
+				{#each b.runden as r (r.id)}
+					<li>
+						<a href="/runden/{r.id}">
+							<RundenDatum iso={r.datum} />
+							<span class="text"><b>{r.nr}. Runde · {r.ort}</b><span class="sub">{wann(r.datum)}</span></span>
+							{#if r.datum === heute}<span class="pill l">heute</span>{/if}
+							<Icon name="weiter" />
+						</a>
+					</li>
+				{:else}<li class="sub">Noch keine Runde. Unter „Bewerb verwalten“ die erste anlegen.</li>{/each}
+			</ul>
+		</section>
 	{:else}
 		<p class="sub">Noch kein Bewerb angelegt.</p>
 	{/each}
@@ -33,12 +51,15 @@
 </div>
 
 <style>
-	.karte {
-		text-decoration: none;
-		color: inherit;
-		border: 1px solid transparent;
-	}
-	.karte:hover {
-		border-color: var(--en);
-	}
+	.bewerb { gap: 14px; }
+	.runden { list-style: none; margin: 0 -18px -18px; padding: 0; border-top: 1px solid var(--line); }
+	.runden li { border-bottom: 1px solid var(--line); }
+	.runden li:last-child { border-bottom: 0; }
+	.runden li.sub { padding: 14px 18px; }
+	.runden a { display: flex; align-items: center; gap: 14px; padding: 12px 18px; color: inherit; text-decoration: none; transition: background-color 0.15s; }
+	.runden li:last-child a { border-radius: 0 0 11px 11px; }
+	.runden a:hover { background: var(--fl); }
+	.runden a > :global(svg) { color: var(--grau); }
+	.runden a:hover > :global(svg) { color: var(--en); }
+	.text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 </style>
