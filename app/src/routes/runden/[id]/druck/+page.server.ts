@@ -1,8 +1,8 @@
 // Druckvorlagen eines Turniertags (A4): Spielbogen, Aushang, Mannschaftsplan, Ergebnisliste, QR-Aushang.
 import { error } from '@sveltejs/kit';
 import QRCode from 'qrcode';
-import { tabelle, type Disqualifikation } from '#lib/domain/tabelle.ts';
-import { ladeRunde } from '#lib/server/turnier.ts';
+import { ergebnisText } from '#lib/domain/ko.ts';
+import { gruppenTabelle, ladeRunde } from '#lib/server/turnier.ts';
 import { gesamtWertung } from '#lib/server/gesamt.ts';
 import type { PageServerLoad } from './$types';
 
@@ -23,7 +23,7 @@ export const load: PageServerLoad = async ({ params, url }) => {
 	const g = url.searchParams.get('g') ?? 'alle';
 	const gefuellt = url.searchParams.get('f') === '1';
 	// Ergebnisliste: Gesamtwertung über die Runden dazudrucken
-	const zwischenstand = url.searchParams.get('z') === '1';
+	const zwischenstand = r.bewerb.art !== 'gruempel' && url.searchParams.get('z') === '1';
 	const gw = vorlage === 'erg' && zwischenstand ? await gesamtWertung(r.id, r) : null;
 
 	// Live-Ergebnisse: Fan-App der Runde
@@ -32,17 +32,15 @@ export const load: PageServerLoad = async ({ params, url }) => {
 
 	const gruppen = r.gruppen.map((gr, i) => {
 		const namen = new Map(gr.mannschaften.map((m) => [m.mannschaftId, { name: m.mannschaft.name, kurz: m.mannschaft.kurz || m.mannschaft.name }]));
-		const dq = new Map(gr.mannschaften.filter((m) => m.dq).map((m) => [m.mannschaftId, m.dq as Disqualifikation]));
-		const z = tabelle(
-			[...namen.keys()],
-			gr.spiele.map((s) => ({ heim: s.heimId, gast: s.gastId, toreHeim: s.toreHeim, toreGast: s.toreGast, beendet: s.status === 'beendet', gestrichen: s.gestrichen })),
-			dq
-		);
+		const z = gruppenTabelle(gr);
 		return {
 			id: gr.id,
 			name: gr.name,
 			farbe: i % 6,
+			ko: gr.art === 'ko',
 			halbzeit: gr.halbzeit,
+			halbzeiten: gr.halbzeiten,
+			goldenGoal: gr.goldenGoal,
 			pause: gr.halbzeitpause,
 			mannschaften: gr.mannschaften.map((m) => ({ id: m.mannschaftId, name: m.mannschaft.name, kurz: m.mannschaft.kurz || m.mannschaft.name })),
 			tabelle: z.map((x) => ({ ...x, name: namen.get(x.mannschaft)?.name ?? '?' })),
@@ -51,6 +49,8 @@ export const load: PageServerLoad = async ({ params, url }) => {
 			spiele: gr.spiele.map((s) => ({
 				id: s.id,
 				nr: s.nr,
+				titel: s.titel,
+				ergebnis: ergebnisText(s),
 				feld: s.feld,
 				start: s.start,
 				heimId: s.heimId,
@@ -71,6 +71,7 @@ export const load: PageServerLoad = async ({ params, url }) => {
 	return {
 		runde: {
 			id: r.id,
+			art: r.bewerb.art,
 			nr: r.nr,
 			ort: r.ort,
 			datum: r.datum,

@@ -13,6 +13,8 @@ export type ZGruppe = {
 	reihenfolge: number;
 	halbzeit: number;
 	halbzeitpause: number;
+	/** 1 = eine durchgehende Spielzeit ohne Pause (Grümpelturnier) */
+	halbzeiten?: number;
 	pauseNachSpiel: number;
 	feld: 'auto' | number;
 	zyklus?: string | null;
@@ -40,7 +42,7 @@ export type ZErgebnis = {
 	feldJeGruppe: Map<number, number>;
 };
 
-export const dauer = (g: Pick<ZGruppe, 'halbzeit' | 'halbzeitpause'>) => 2 * g.halbzeit + g.halbzeitpause;
+export const dauer = (g: Pick<ZGruppe, 'halbzeit' | 'halbzeitpause' | 'halbzeiten'>) => (g.halbzeiten === 1 ? g.halbzeit : 2 * g.halbzeit + g.halbzeitpause);
 
 export function hhmm(s: string): number {
 	const [h, m] = s.split(':').map(Number);
@@ -51,7 +53,7 @@ export function uhrzeit(min: number): string {
 	return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 }
 
-function ueberPausen(start: number, d: number, pausen: ZPause[]): number {
+export function ueberPausen(start: number, d: number, pausen: ZPause[]): number {
 	let st = start;
 	let geaendert = true;
 	while (geaendert) {

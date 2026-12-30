@@ -144,8 +144,9 @@
 		hidden
 		use:enhance={() => {
 			sendet = true;
-			return async ({ update }) => {
+			return async ({ update, result }) => {
 				await update({ reset: false });
+				if (result.type === 'failure') await invalidateAll(); // abgelehnt: wieder die gespeicherte Reihenfolge zeigen
 				sendet = false;
 			};
 		}}
@@ -175,21 +176,21 @@
 							>
 								<span class="griff">
 									{#if data.darfPlanen && offen(z)}
-										<button type="button" class="ziehgriff" aria-label="{z.gruppe} Spiel {z.nr} verschieben" onpointerdown={(ev) => greifen(ev, fi + 1, z.id)}><Icon name="griff" /></button>
+										<button type="button" class="ziehgriff" aria-label="{z.gruppe} {z.titel} verschieben" onpointerdown={(ev) => greifen(ev, fi + 1, z.id)}><Icon name="griff" /></button>
 									{/if}
 								</span>
 								<span class="zt" class:alt={v !== 0 && offen(z)}>{uhrzeit(z.plan)}</span>
 								<span class="zt">{#if offen(z) && v !== 0}<b class:spaet={v > 0}>{uhrzeit(z.prognose)}</b>{:else}–{/if}</span>
 								<span class="spiel">
 									<span class="pill g{z.farbe}">{z.gruppe}</span>
-									<span class="paar">{z.heim} – {z.gast}</span>
+									<span class="paar">{z.ko ? `${z.titel}: ` : ''}{z.heim} – {z.gast}</span>
 								</span>
 								<span class="rechts">
 									{#if z.status === 'beendet'}<b>{z.ergebnis}</b>
 									{:else if z.status === 'laeuft'}<span class="pill l">läuft</span>
 									{:else if data.darfPlanen}
-										<button type="button" class="icon" aria-label="{z.gruppe} Spiel {z.nr} früher" onclick={() => pfeil(fi + 1, z.id, -1)}><Icon name="hoch" groesse={16} /></button>
-										<button type="button" class="icon" aria-label="{z.gruppe} Spiel {z.nr} später" onclick={() => pfeil(fi + 1, z.id, 1)}><Icon name="runter" groesse={16} /></button>
+										<button type="button" class="icon" aria-label="{z.gruppe} {z.titel} früher" onclick={() => pfeil(fi + 1, z.id, -1)}><Icon name="hoch" groesse={16} /></button>
+										<button type="button" class="icon" aria-label="{z.gruppe} {z.titel} später" onclick={() => pfeil(fi + 1, z.id, 1)}><Icon name="runter" groesse={16} /></button>
 									{/if}
 								</span>
 							</div>
@@ -202,7 +203,7 @@
 		{/each}
 	</div>
 	{#if data.gestrichen.length}
-		<p class="note">Nicht im Zeitplan (gestrichen oder nicht angetreten): {data.gestrichen.map((s) => `${s.gruppe} Spiel ${s.nr}`).join(', ')}</p>
+		<p class="note">Nicht im Zeitplan (gestrichen oder nicht angetreten): {data.gestrichen.map((s) => `${s.gruppe} ${s.titel}`).join(', ')}</p>
 	{/if}
 </div>
 

@@ -1,24 +1,21 @@
 import { error } from '@sveltejs/kit';
-import { tabelle, type Disqualifikation } from '#lib/domain/tabelle.ts';
+import { ergebnisText, platzVon, sieger } from '#lib/domain/ko.ts';
 import { gesamtWertung } from '#lib/server/gesamt.ts';
-import { ladeRunde } from '#lib/server/turnier.ts';
+import { gruppenTabelle, ladeRunde } from '#lib/server/turnier.ts';
 import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ params, url }) => {
 	const runde = await ladeRunde(Number(params.id));
 	if (!runde) error(404, 'Runde nicht gefunden');
 	// ?gesamt=1: Gesamtwertung über die Runden (solange die Gruppe gleich zusammengesetzt war)
-	const gesamt = url.searchParams.get('gesamt') === '1';
+	const gruempel = runde.bewerb.art === 'gruempel';
+	const gesamt = !gruempel && url.searchParams.get('gesamt') === '1';
 	const gw = gesamt ? await gesamtWertung(runde.id, runde) : null;
-	const gruppen = runde.gruppen.map((g) => {
+	const gruppen = runde.gruppen.filter((g) => g.art !== 'ko').map((g) => {
 		const namen = new Map(g.mannschaften.map((m) => [m.mannschaftId, m.mannschaft.name]));
 		const zeilen =
 			gw?.[g.id]?.zeilen ??
-			tabelle(
-				[...namen.keys()],
-				g.spiele.map((s) => ({ heim: s.heimId, gast: s.gastId, toreHeim: s.toreHeim, toreGast: s.toreGast, beendet: s.status === 'beendet', gestrichen: s.gestrichen })),
-				new Map(g.mannschaften.filter((m) => m.dq).map((m) => [m.mannschaftId, m.dq as Disqualifikation]))
-			).map((z) => ({ ...z, name: namen.get(z.mannschaft) ?? '?' }));
+			gruppenTabelle(g).map((z) => ({ ...z, name: namen.get(z.mannschaft) ?? '?' }));
 		return {
 			id: g.id,
 			name: g.name,
@@ -29,5 +26,23 @@ export const load: PageServerLoad = async ({ params, url }) => {
 			dq: g.mannschaften.filter((m) => m.dq).map((m) => ({ name: m.mannschaft.name, modus: m.dq, grund: m.dqGrund ?? '' }))
 		};
 	});
-	return { runde: { id: runde.id, nr: runde.nr, ort: runde.ort, datum: runde.datum }, gruppen, gesamt };
+	// Finalrunden mit Endrang aus Finale und Platzierungsspielen
+	const finalrunden = runde.gruppen
+		.filter((g) => g.art === 'ko' && g.spiele.length)
+		.map((g) => ({
+			id: g.id,
+			name: g.name,
+			raenge: g.spiele
+				.flatMap((s) => {
+					const p = platzVon(s.bezeichnung);
+					const w = s.status === 'beendet' && !s.gestrichen ? sieger(s) : null;
+					return p && w ? [{ rang: p, name: s[w].name }, { rang: p + 1, name: s[w === 'heim' ? 'gast' : 'heim'].name }] : [];
+				})
+				.sort((a, b) => a.rang - b.rang),
+			spiele: g.spiele.map((s) => ({
+				id: s.id, titel: s.titel, heim: s.heim.name, gast: s.gast.name, start: s.start,
+				ergebnis: s.gestrichen ? 'gestrichen' : s.status === 'beendet' ? ergebnisText(s) + (s.nichtAngetreten ? ' w.o.' : '') : s.status === 'laeuft' ? 'läuft' : null
+			}))
+		}));
+	return { gruempel, finalrunden, runde: { id: runde.id, art: runde.bewerb.art, nr: runde.nr, ort: runde.ort, datum: runde.datum }, gruppen, gesamt };
 };

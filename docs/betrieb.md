@@ -139,6 +139,18 @@ Der Server bleibt die Zentrale. Der Laptop in der Halle ist für die Geräte im 
 
 **Notfall-Anmeldung mit PIN:** am Laptop „Notfall-Anmeldung mit PIN“ → Name, Rolle, PIN. Gilt 16 Stunden, auch ohne Internet. Die PIN (6–12 Ziffern) setzt die Administration am Server unter Benutzer → Hallen-PIN; gespeichert wird nur ein Hash. Nach 5 falschen PINs ist die PIN-Anmeldung 10 Minuten gesperrt. PIN ändern oder löschen beendet alle PIN-Anmeldungen dieser Rolle. Für die Administration gibt es keine PIN. Im Protokoll steht „Name (PIN)“; der Server übernimmt Name und Rolle vom Laptop, weil sich dieser mit dem Sync-Schlüssel ausweist.
 
+## Grümpelturnier
+
+1. Auf der Startseite einen neuen Bewerb mit der Turnierart „Grümpelturnier“ anlegen, darin einen Turniertag (Ort, Datum, Beginn).
+2. In der Planung je Kategorie Gruppenzahl, Finalmodus, frühesten Beginn und Spielzeit eintragen und auf „Übernehmen“ klicken. Danach die Mannschaften in die Gruppen eintragen. Der Spielplan entsteht von selbst.
+   - Viertelfinale: 4 Gruppen oder 2 Gruppen zu je 4 Mannschaften
+   - Halbfinale: 2 Gruppen oder 1 Gruppe mit 4 Mannschaften
+   - Platzierungsspiele: 1 oder 2 Gruppen, gleich platzierte Mannschaften spielen gegeneinander
+3. Die Finalspiele füllen sich nach den Ergebnissen selbst. Bei völligem Gleichstand in einer Gruppe zeigt der Spielplan einen Hinweis; dann beim K.-o.-Spiel unter „Korrektur“ die Mannschaft festlegen.
+4. Steht ein K.-o.-Spiel am Ende unentschieden, bietet das Wettkampfgericht zuerst das Golden Goal und danach das 4-Meter-Schießen an. Golden Goal 0 Minuten heißt: gleich 4-Meter-Schießen.
+
+Hallen-Laptop: nötig ist mindestens Version 0.18.0. Ältere Versionen können Spiele ohne feststehende Mannschaften nicht abgleichen.
+
 ## Backups
 
 - Jede Nacht 02:30 (Uhrzeit der VM, UTC): `/usr/local/bin/radball-backup.sh` → `backups/turnier-JJJJMMTT-hhmmss.sql.gz`.

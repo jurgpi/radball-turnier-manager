@@ -1,9 +1,10 @@
 <script lang="ts">
 	import { onDestroy, onMount } from 'svelte';
-	import { anzeige, phaseText, type Phase } from '#lib/domain/uhr.ts';
+	import { anzeige, phasenName, type Phase } from '#lib/domain/uhr.ts';
 	import { uhrzeit } from '#lib/domain/zeitplan.ts';
 	import { liveVerbindung } from '#lib/client/live.svelte.ts';
 	import { signalTon, tonAktivieren } from '#lib/client/buzzer.ts';
+	import { rundenTitel } from '#lib/runde.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -38,7 +39,7 @@
 	const spiel = $derived(f?.spiel ?? null);
 	const uhr = $derived(
 		spiel
-			? anzeige({ phase: spiel.phase as Phase, gelaufenMs: spiel.gelaufenMs, laeuftSeit: spiel.laeuftSeit, pauseSeit: spiel.pauseSeit, halbzeitMin: spiel.halbzeitMin, pauseMin: spiel.pauseMin }, z.jetzt)
+			? anzeige({ phase: spiel.phase as Phase, gelaufenMs: spiel.gelaufenMs, laeuftSeit: spiel.laeuftSeit, pauseSeit: spiel.pauseSeit, halbzeitMin: spiel.halbzeitMin, pauseMin: spiel.pauseMin, ggMin: spiel.ggMin }, z.jetzt)
 			: null
 	);
 	const letztes = $derived(spiel ? [...(stand?.ereignisse ?? [])].reverse().find((e) => e.spielId === spiel.id) : undefined);
@@ -53,8 +54,8 @@
 <div class="tafel" class:ruhig={!steuerungSichtbar}>
 	{#if band}<div class="blink fc{feld}" role="status">{band.text}</div>{/if}
 	<div class="kopf">
-		<span>{stand?.runde.bewerb ?? ''} · {stand ? `${stand.runde.nr}. Runde ${stand.runde.ort}` : ''}</span>
-		<span>{#if mehrFelder}Feld {feld} · {/if}{spiel ? `${spiel.gruppe} · Spiel ${spiel.nr}` : ''}</span>
+		<span>{stand?.runde.bewerb ?? ''} · {stand ? rundenTitel(stand.runde, ' ') : ''}</span>
+		<span>{#if mehrFelder}Feld {feld} · {/if}{spiel ? `${spiel.gruppe} · ${spiel.titel}` : ''}</span>
 	</div>
 
 	{#if !stand}
@@ -66,22 +67,22 @@
 			<div><div class="team">{spiel.heim}</div><div class="tore">{spiel.toreHeim}</div></div>
 			<div>
 				<div class="uhr" class:crit={uhr.art === 'spiel' && uhr.restMs <= 10_000}>{uhr.text}</div>
-				<div class="ph">{phaseText[spiel.phase as Phase]}</div>
+				<div class="ph">{phasenName(spiel)}</div>
 			</div>
 			<div><div class="team">{spiel.gast}</div><div class="tore">{spiel.toreGast}</div></div>
 		</div>
 		<div class="letztes">
-			{#if spiel.phase === 'geplant'}Anpfiff um {uhrzeit(spiel.prognose)}{:else if letztes}{letztes.art === 'tor' ? 'Tor für' : letztes.detail + ' ·'} {wer(letztes.seite)}{/if}
+			{#if spiel.phase === 'geplant'}Anpfiff um {uhrzeit(spiel.prognose)}{:else if spiel.phase === '4m'}4-Meter-Schießen {spiel.viererHeim ?? 0} : {spiel.viererGast ?? 0}{:else if letztes}{letztes.art === 'tor' ? 'Tor für' : letztes.detail + ' ·'} {wer(letztes.seite)}{/if}
 		</div>
 		<div class="unten">
-			<div>
+			{#if tab.length}<div>
 				<h3>Tabelle {spiel.gruppe}</h3>
 				<table>
 					<tbody>
 						{#each tab as zeile, i (zeile.name)}<tr><td>{zeile.dq ? "–" : `${i + 1}.`}</td><td>{zeile.name}{#if zeile.dq} (disq.){/if}</td><td class="n">{zeile.spiele}</td><td class="n">{zeile.tore}:{zeile.gegentore}</td><td class="n"><b>{zeile.punkte}</b></td></tr>{/each}
 					</tbody>
 				</table>
-			</div>
+			</div>{/if}
 			<div>
 				<h3>Nächste Spiele</h3>
 				<table>

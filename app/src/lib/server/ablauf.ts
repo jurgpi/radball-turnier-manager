@@ -1,6 +1,6 @@
 // Ablauf eines Turniertags auf dem Server: Prognose aus den Live-Daten, Spiele verschieben, Plan an die Verspätung anpassen.
 import { eq } from 'drizzle-orm';
-import { ablaufBerechnen, minutenWien, type ASpiel } from '#lib/domain/ablauf.ts';
+import { ablaufBerechnen, tagesMinuten, type ASpiel } from '#lib/domain/ablauf.ts';
 import { pausenRest, restzeit, type Phase, type UhrStand } from '#lib/domain/uhr.ts';
 import { dauer, hhmm } from '#lib/domain/zeitplan.ts';
 import { getDb, schema as t } from './db/index.ts';
@@ -14,13 +14,14 @@ const zaehlt = (s: RSpiel) => !s.gestrichen && !s.nichtAngetreten;
 const gespielt = (s: RSpiel) => s.status !== 'geplant';
 
 /** Tatsächlicher Anfang und (erwartetes) Ende eines gespielten oder laufenden Spiels in Minuten. */
-function istZeiten(s: RSpiel, g: RGruppe, jetzt: number) {
+function istZeiten(s: RSpiel, g: RGruppe, jetzt: number, beginn: number) {
+	const minutenWien = (ms: number) => tagesMinuten(ms, beginn);
 	const d = dauer(g);
 	const start = s.anpfiff ? minutenWien(s.anpfiff) : s.start;
 	if (s.status === 'beendet' || s.phase === 'ende') return { start, ende: s.abpfiff ? minutenWien(s.abpfiff) : start + d };
-	const u: UhrStand = { phase: s.phase as Phase, gelaufenMs: s.gelaufenMs, laeuftSeit: s.laeuftSeit, pauseSeit: s.pauseSeit, halbzeitMin: g.halbzeit, pauseMin: g.halbzeitpause };
+	const u: UhrStand = { phase: s.phase as Phase, gelaufenMs: s.gelaufenMs, laeuftSeit: s.laeuftSeit, pauseSeit: s.pauseSeit, halbzeitMin: g.halbzeit, pauseMin: g.halbzeitpause, ggMin: g.goldenGoal };
 	const hz = g.halbzeit * 60_000;
-	const rest = u.phase === 'h1' ? restzeit(u, jetzt) + g.halbzeitpause * 60_000 + hz : u.phase === 'hp' ? pausenRest(u, jetzt) + hz : u.phase === 'h2' ? restzeit(u, jetzt) : d * 60_000;
+	const rest = u.phase === '4m' ? 2 * 60_000 : u.phase === 'gg' || (u.phase === 'h1' && g.halbzeiten === 1) ? restzeit(u, jetzt) : u.phase === 'h1' ? restzeit(u, jetzt) + g.halbzeitpause * 60_000 + hz : u.phase === 'hp' ? pausenRest(u, jetzt) + hz : u.phase === 'h2' ? restzeit(u, jetzt) : d * 60_000;
 	return { start, ende: minutenWien(jetzt) + rest / 60_000 };
 }
 
@@ -42,17 +43,17 @@ export function reihenfolge(r: RundeDetail) {
 function eingabe(r: RundeDetail, felder: ReturnType<typeof reihenfolge>, ist: (s: RSpiel, g: RGruppe) => ASpiel['ist'], nichtVorPlan: boolean) {
 	return {
 		beginn: hhmm(r.beginn),
-		pauseGruppenwechsel: r.pauseGruppenwechsel,
+		pauseGruppenwechsel: r.bewerb.art === 'gruempel' ? 0 : r.pauseGruppenwechsel,
 		pausen: r.pausen.map((p) => ({ beginn: hhmm(p.beginn), dauer: p.dauer })),
-		gruppen: r.gruppen.map((g) => ({ id: g.id, halbzeit: g.halbzeit, halbzeitpause: g.halbzeitpause, pauseNachSpiel: g.pauseNachSpiel, zyklus: g.zyklus })),
-		felder: felder.map((l) => l.map(({ s, g }) => ({ id: s.id, gruppeId: g.id, heim: s.heimId, gast: s.gastId, plan: s.start, ist: ist(s, g) }))),
+		gruppen: r.gruppen.map((g) => ({ id: g.id, halbzeit: g.halbzeit, halbzeitpause: g.halbzeitpause, halbzeiten: g.halbzeiten, pauseNachSpiel: g.pauseNachSpiel, zyklus: g.zyklus, fruehestens: g.fruehestens ? hhmm(g.fruehestens) : null })),
+		felder: felder.map((l) => l.map(({ s, g }) => ({ id: s.id, gruppeId: g.id, heim: s.heimId, gast: s.gastId, nach: s.nach, plan: s.start, ist: ist(s, g) }))),
 		nichtVorPlan
 	};
 }
 
 /** Prognose: wann beginnen die Spiele voraussichtlich, gemessen an Anpfiff, Abpfiff und laufender Uhr? */
 export function prognose(r: RundeDetail, jetzt = Date.now()) {
-	return ablaufBerechnen(eingabe(r, reihenfolge(r), (s, g) => (gespielt(s) ? istZeiten(s, g, jetzt) : undefined), true));
+	return ablaufBerechnen(eingabe(r, reihenfolge(r), (s, g) => (gespielt(s) ? istZeiten(s, g, jetzt, hhmm(r.beginn)) : undefined), true));
 }
 
 export class AblaufFehler extends Error {}
@@ -68,6 +69,11 @@ export async function verschieben(rundeId: number, feld: number, ids: number[]) 
 	const neu = ids.map((id) => offen.find((x) => x.s.id === id));
 	if (neu.length !== offen.length || neu.some((x) => !x) || new Set(ids).size !== ids.length)
 		throw new AblaufFehler('Der Zeitplan hat sich inzwischen geändert – bitte neu laden.');
+	// K.-o.-Spiele nicht vor die Spiele legen, aus denen ihre Mannschaften kommen
+	neu.forEach((x, i) => {
+		if (neu.slice(i + 1).some((y) => x!.s.nach.includes(y!.s.id)))
+			throw new AblaufFehler(`${x!.g.name} ${x!.s.titel} geht dort nicht: Davor müssen die Spiele liegen, aus denen die Mannschaften kommen.`);
+	});
 	felder[feld - 1] = [...liste.filter((x) => gespielt(x.s)), ...(neu as typeof offen)];
 
 	const n = await speichern(r, planNachReihenfolge(r, felder));

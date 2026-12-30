@@ -2,6 +2,7 @@
 	import { onDestroy, onMount } from 'svelte';
 	import { invalidateAll } from '$app/navigation';
 	import { liveVerbindung } from '#lib/client/live.svelte.ts';
+	import { uhrzeit } from '#lib/domain/zeitplan.ts';
 	import RundenKopf from '#lib/RundenKopf.svelte';
 	import type { PageProps } from './$types';
 	let { data }: PageProps = $props();
@@ -22,14 +23,32 @@
 
 <div class="page">
 	<RundenKopf runde={r} seite="tabellen" angemeldet={!!data.benutzer} />
-	<nav class="wahl" aria-label="Wertung">
+	{#if !data.gruempel}<nav class="wahl" aria-label="Wertung">
 		<a href="?" aria-current={!data.gesamt ? 'page' : undefined} data-sveltekit-noscroll>Diese Runde</a>
 		<a href="?gesamt=1" aria-current={data.gesamt ? 'page' : undefined} data-sveltekit-noscroll>Gesamtwertung</a>
-	</nav>
+	</nav>{/if}
 	<p class="note">
-		{#if data.gesamt}Punkte und Tore über die Runden zusammengezählt – solange eine Gruppe gleich zusammengesetzt war. Wurde sie neu zusammengesetzt, beginnt die Wertung neu.{:else}Nur die Spiele dieser Runde.{/if}
+		{#if data.gesamt}Punkte und Tore über die Runden zusammengezählt – solange eine Gruppe gleich zusammengesetzt war. Wurde sie neu zusammengesetzt, beginnt die Wertung neu.{:else if !data.gruempel}Nur die Spiele dieser Runde.{/if}
 		Wertung 3 / 1 / 0, dann Tordifferenz, dann Tore. Die Seite aktualisiert sich selbst{live.zustand.verbunden ? '' : ' (gerade keine Verbindung)'}.
 	</p>
+	{#if data.finalrunden.length}
+		<div class="grid">
+			{#each data.finalrunden as f (f.id)}
+				<div class="panel">
+					<h3>{f.name}</h3>
+					{#if f.raenge.length}
+						<ol class="raenge">{#each f.raenge as x (x.rang)}<li class:erster={x.rang === 1}><span class="rang">{x.rang}.</span><b>{x.name}</b></li>{/each}</ol>
+					{/if}
+					<div>
+						{#each f.spiele as s (s.id)}
+							<div class="row ko"><span><small>{s.titel}</small>{s.heim} – {s.gast}</span><b>{s.ergebnis ?? uhrzeit(s.start)}</b></div>
+						{/each}
+					</div>
+				</div>
+			{/each}
+		</div>
+		<h2>Gruppen</h2>
+	{/if}
 	<div class="grid tabellen">
 		{#each data.gruppen as g (g.id)}
 			<div class="panel">
@@ -61,6 +80,11 @@
 </div>
 
 <style>
+	.raenge { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+	.raenge li { display: flex; gap: 10px; }
+	.raenge .erster { color: var(--en); }
+	.ko small { display: block; color: var(--grau); }
+	.ko b { white-space: nowrap; }
 	.wahl { display: inline-flex; align-self: flex-start; padding: 3px; gap: 2px; border-radius: 10px; background: var(--karte); border: 1px solid var(--line-2); }
 	.wahl a { padding: 7px 14px; border-radius: 7px; font-size: 14px; font-weight: 600; text-decoration: none; color: var(--grau); transition: background-color 0.15s, color 0.15s; }
 	.wahl a:hover { color: var(--fg); }

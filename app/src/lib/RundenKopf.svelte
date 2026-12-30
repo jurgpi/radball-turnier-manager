@@ -2,10 +2,11 @@
 	// Gemeinsamer Kopf aller Verwaltungsseiten einer Runde: Titel, Datum und immer dieselben Reiter.
 	import type { Snippet } from 'svelte';
 	import Icon from './Icon.svelte';
+	import { rundenTitel } from './runde.ts';
 
 	type Seite = 'planung' | 'leitung' | 'spielplan' | 'zeitplan' | 'tabellen' | 'druck';
 	type Props = {
-		runde: { id: number; nr: number; ort: string; datum?: string };
+		runde: { id: number; nr: number; ort: string; art?: string; datum?: string };
 		seite: Seite;
 		angemeldet?: boolean;
 		zurueck?: { href: string; text: string };
@@ -35,12 +36,12 @@
 	});
 </script>
 
-<svelte:head><title>{titel} · {runde.nr}. Runde {runde.ort}</title></svelte:head>
+<svelte:head><title>{titel} · {rundenTitel(runde, ' ')}</title></svelte:head>
 
 <div class="rundenkopf">
 	{#if zurueck}<a class="zurueck" href={zurueck.href}><Icon name="zurueck" groesse={15} />{zurueck.text}</a>{/if}
 	<div class="titel">
-		<h1>{runde.nr}. Runde · {runde.ort}</h1>
+		<h1>{rundenTitel(runde)}</h1>
 		{#if datum}<span class="sub">{datum}</span>{/if}
 		{#if rechts}<span class="rechts">{@render rechts()}</span>{/if}
 	</div>

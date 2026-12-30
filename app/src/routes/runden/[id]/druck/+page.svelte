@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { uhrzeit } from '#lib/domain/zeitplan.ts';
+	import { rundenTitel } from '#lib/runde.ts';
 	import RundenKopf from '#lib/RundenKopf.svelte';
 	import type { PageProps } from './$types';
 
@@ -15,16 +16,17 @@
 		const t = new Date(`${d}T12:00:00`);
 		return Number.isNaN(t.getTime()) ? d : t.toLocaleDateString('de-AT', { weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric' });
 	};
-	const kopfzeile = $derived(`${r.bewerb} · ${r.nr}. Runde`);
+	const kopfzeile = $derived(r.art === 'gruempel' ? r.bewerb : `${r.bewerb} · ${r.nr}. Runde`);
 	const grundzeile = $derived(`${r.ort} · ${datum(r.datum)} · Beginn ${r.beginn} Uhr`);
 
-	const ergebnis = (s: Sp) => (s.gestrichen ? 'gestrichen' : `${s.toreHeim} : ${s.toreGast}${s.nichtAngetreten ? ' w.o.' : ''}`);
+	const ergebnis = (s: Sp) => (s.gestrichen ? 'gestrichen' : `${s.ergebnis}${s.nichtAngetreten ? ' w.o.' : ''}`);
+	const spielzeit = (g: G) => (g.halbzeiten === 1 ? `${g.halbzeit} min` : `2 × ${g.halbzeit} min`);
 	const nachNr = (g: G) => [...g.spiele].sort((x, y) => x.nr - y.nr);
 
 	// Aushang: Zeilen je Anfangszeit, Spalten je Feld, feste Pausen dazwischen
 	const aushang = $derived.by(() => {
 		const spiele = gewaehlt
-			.flatMap((g) => g.spiele.filter((s) => !s.gestrichen).map((s) => ({ ...s, gruppe: g.name, farbe: g.farbe })))
+			.flatMap((g) => g.spiele.filter((s) => !s.gestrichen).map((s) => ({ ...s, ko: g.ko, gruppe: g.name, farbe: g.farbe })))
 			.sort((x, y) => x.start - y.start || x.feld - y.feld);
 		const zeiten = [...new Set(spiele.map((s) => s.start))].sort((x, y) => x - y);
 		const pausen = r.pausen.map((p) => ({ ...p, min: Number(p.beginn.slice(0, 2)) * 60 + Number(p.beginn.slice(3, 5)) }));
@@ -64,7 +66,7 @@
 	const absenden = (e: Event) => (e.currentTarget as HTMLElement).closest('form')?.requestSubmit();
 </script>
 
-<svelte:head><title>Druck · {r.nr}. Runde {r.ort}</title></svelte:head>
+<svelte:head><title>Druck · {rundenTitel(r, ' ')}</title></svelte:head>
 
 {#snippet kopf(titel: string, unter: string)}
 	<header class="sh-head">
@@ -106,7 +108,7 @@
 			{#if a.vorlage === 'bogen' || a.vorlage === 'aushang'}
 				<label class="chk"><input type="checkbox" name="f" value="1" checked={a.gefuellt} onchange={absenden} /> Bereits gespielte Ergebnisse eintragen</label>
 			{/if}
-			{#if a.vorlage === 'erg'}
+			{#if a.vorlage === 'erg' && r.art !== 'gruempel'}
 				<label class="chk"><input type="checkbox" name="z" value="1" checked={a.zwischenstand} onchange={absenden} /> Gesamtwertung über die Runden dazu</label>
 			{/if}
 			<noscript><button>Anzeigen</button></noscript>
@@ -120,28 +122,29 @@
 			{#each gewaehlt as g (g.id)}
 				{@const spiele = nachNr(g)}
 				<section class="sheet">
-					{@render kopf(`Spielbogen ${g.name}`, `${r.ort} · ${datum(r.datum)} · Spielzeit 2 × ${g.halbzeit} min · Halbzeitpause ${g.pause} min`)}
+					{@render kopf(`Spielbogen ${g.name}`, `${r.ort} · ${datum(r.datum)} · Spielzeit ${spielzeit(g)}${g.halbzeiten === 1 ? (g.ko ? ` · bei Gleichstand ${g.goldenGoal ? `Golden Goal (${g.goldenGoal} min), dann ` : ''}4-Meter-Schießen` : '') : ` · Halbzeitpause ${g.pause} min`}`)}
 					<table>
-						<thead><tr><th>Nr.</th><th>Zeit</th>{#if mehrFelder}<th>Feld</th>{/if}<th>Mannschaft</th><th>Mannschaft</th><th class="c">Halbzeit</th><th class="c">Ende</th><th class="c">Kürzel</th></tr></thead>
+						<thead><tr><th>Nr.</th><th>Zeit</th>{#if mehrFelder}<th>Feld</th>{/if}<th>Mannschaft</th><th>Mannschaft</th>{#if g.halbzeiten !== 1}<th class="c">Halbzeit</th>{/if}<th class="c">Ende</th>{#if g.ko}<th class="c">4 m</th>{/if}<th class="c">Kürzel</th></tr></thead>
 						<tbody>
 							{#each spiele as s (s.id)}
 								<tr class:gestrichen={s.gestrichen}>
-									<td>{s.nr}</td><td>{uhrzeit(s.start)}</td>{#if mehrFelder}<td>{s.feld}</td>{/if}<td>{s.heim}</td><td>{s.gast}</td>
-									<td class="c">{@render kaestchen()} : {@render kaestchen()}</td>
+									<td>{g.ko ? s.titel : s.nr}</td><td>{uhrzeit(s.start)}</td>{#if mehrFelder}<td>{s.feld}</td>{/if}<td>{s.heim}</td><td>{s.gast}</td>
+									{#if g.halbzeiten !== 1}<td class="c">{@render kaestchen()} : {@render kaestchen()}</td>{/if}
 									<td class="c">{#if a.gefuellt && (s.beendet || s.gestrichen)}<b>{ergebnis(s)}</b>{:else}{@render kaestchen()} : {@render kaestchen()}{/if}</td>
+									{#if g.ko}<td class="c">{@render kaestchen()} : {@render kaestchen()}</td>{/if}
 									<td class="c">{@render kaestchen()}</td>
 								</tr>
 							{/each}
 						</tbody>
 					</table>
-					<table class="sh-x">
+					{#if !g.ko}<table class="sh-x">
 						<thead><tr><th>Mannschaft</th>{#each spiele as s (s.id)}<th>{s.nr}</th>{/each}<th>Tore</th><th>Diff.</th><th>Pkt.</th><th>Rang</th></tr></thead>
 						<tbody>
 							{#each g.mannschaften as m (m.id)}
 								<tr><td>{m.name}</td>{#each spiele as s (s.id)}<td class:off={s.heimId !== m.id && s.gastId !== m.id}></td>{/each}<td></td><td></td><td></td><td></td></tr>
 							{/each}
 						</tbody>
-					</table>
+					</table>{/if}
 					<div><b>Vorkommnisse</b><div class="sh-lines"></div></div>
 					<div class="sign3"><div>Zeitnehmer</div><div>Schiedsrichter</div><div>Kommissär</div></div>
 					{@render fuss()}
@@ -150,6 +153,19 @@
 		{:else if a.vorlage === 'aushang'}
 			<section class="sheet">
 				{@render kopf('Spielplan', `${r.ort} · ${datum(r.datum)} · ${a.gruppe === 'alle' ? 'alle Gruppen' : gewaehlt.map((g) => g.name).join(', ')}`)}
+				{#if r.art === 'gruempel'}
+					{@const zl = aushang.filter((z) => z.art === 'zeit').flatMap((z) => z.felder.filter(Boolean))}
+					{@const halb = Math.ceil(zl.length / 2)}
+					<div class="zweisp">
+						{#each [zl.slice(0, halb), zl.slice(halb)] as teil, i (i)}
+							<table class="eng"><tbody>
+								{#each teil as s (s.id)}
+									<tr class:koz={s.ko}><td class="t">{uhrzeit(s.start)}</td>{#if mehrFelder}<td>F{s.feld}</td>{/if}<td>{#if s.ko}<small>{s.gruppe} · {s.titel}</small>{:else}<small>{s.gruppe}</small>{/if}<b>{s.heimKurz} – {s.gastKurz}</b></td><td class="c">{#if a.gefuellt && s.beendet}<b>{ergebnis(s)}</b>{:else}<span class="feldchen">:</span>{/if}</td></tr>
+								{/each}
+							</tbody></table>
+						{/each}
+					</div>
+				{:else}
 				<table class="ag">
 					<thead><tr><th>Zeit</th>{#each Array.from({ length: Math.max(1, r.felder) }, (_, i) => i + 1) as f (f)}<th>{mehrFelder ? `Feld ${f}` : 'Begegnung'}</th>{/each}</tr></thead>
 					<tbody>
@@ -176,6 +192,7 @@
 						{/each}
 					</tbody>
 				</table>
+				{/if}
 				<p class="tc-note">Zeiten laut Plan. Verschiebungen am Turniertag und Live-Ergebnisse: QR-Code scannen.</p>
 				{@render fuss()}
 			</section>
@@ -188,7 +205,7 @@
 								<div>
 									<div class="sh-kick">{kopfzeile} · {r.ort}</div>
 									<h2>{k.m.name}</h2>
-									<div class="sh-sub">{k.gruppe.name} · {datum(r.datum)} · Spielzeit 2 × {k.gruppe.halbzeit} min</div>
+									<div class="sh-sub">{k.gruppe.name} · {datum(r.datum)} · Spielzeit {spielzeit(k.gruppe)}</div>
 								</div>
 								<div class="sh-qr">{@html data.qrKlein}<span>Live</span></div>
 							</header>
@@ -213,7 +230,7 @@
 				{@const fertig = spiele.filter((s) => s.beendet || s.gestrichen).length}
 				<section class="sheet">
 					{@render kopf(`Ergebnisse ${g.name}`, `${r.ort} · ${datum(r.datum)} · ${fertig === spiele.length && spiele.length ? 'Endstand' : `vorläufig, ${fertig} von ${spiele.length} Spielen`}`)}
-					<h3 class="sh-h3">Tabelle {r.nr}. Runde</h3>
+					{#if !g.ko}<h3 class="sh-h3">{r.art === 'gruempel' ? 'Tabelle' : `Tabelle ${r.nr}. Runde`}</h3>
 					<table>
 						<thead><tr><th>Rg.</th><th>Mannschaft</th><th class="c">Sp</th><th class="c">S</th><th class="c">U</th><th class="c">N</th><th class="c">Tore</th><th class="c">Diff.</th><th class="c">Pkt.</th></tr></thead>
 						<tbody>
@@ -225,7 +242,7 @@
 								</tr>
 							{/each}
 						</tbody>
-					</table>
+					</table>{/if}
 					{#if a.zwischenstand}
 						{#if g.gesamt}
 							<h3 class="sh-h3">Gesamtwertung nach der {r.nr}. Runde (Runden {g.gesamt.abRunde}–{r.nr})</h3>
@@ -250,7 +267,7 @@
 						<thead><tr><th>Nr.</th><th>Mannschaft</th><th>Mannschaft</th><th class="c">Ergebnis</th></tr></thead>
 						<tbody>
 							{#each spiele as s (s.id)}
-								<tr class:gestrichen={s.gestrichen}><td>{s.nr}</td><td>{s.heim}</td><td>{s.gast}</td><td class="c"><b>{s.beendet || s.gestrichen ? ergebnis(s) : '–'}</b></td></tr>
+								<tr class:gestrichen={s.gestrichen}><td>{g.ko ? s.titel : s.nr}</td><td>{s.heim}</td><td>{s.gast}</td><td class="c"><b>{s.beendet || s.gestrichen ? ergebnis(s) : '–'}</b></td></tr>
 							{/each}
 						</tbody>
 					</table>
@@ -301,6 +318,13 @@
 	.ag td { vertical-align: top; }
 	.ag .t { font-family: var(--mono); font-weight: 700; white-space: nowrap; }
 	.ag tr.brk td { background: #f3f6fb; font-style: italic; color: #5a6478; }
+	.zweisp { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 22px; align-items: start; }
+	.sheet .eng { font-size: 11px; line-height: 1.2; }
+	.sheet .eng td { padding: 1px 4px; vertical-align: middle; }
+	.eng .t { font-family: var(--mono); font-weight: 700; }
+	.eng small { display: block; font-size: 9px; color: #5a6478; }
+	.eng .koz td { background: #e3ecfa; }
+	.feldchen { display: inline-block; width: 44px; height: 17px; border: 1px solid #8a94a8; border-radius: 3px; text-align: center; background: #fff; }
 	.ac { display: flex; flex-direction: column; gap: 1px; }
 	.ac b { font-size: 13px; }
 	.ac small { color: #5a6478; font-size: 11px; }

@@ -41,6 +41,8 @@ export type HochDaten = {
 		werte: {
 			status: string; phase: string; toreHeim: number; toreGast: number; gelaufenMs: number; laeuftSeit: number | null; pauseSeit: number | null;
 			anpfiff: number | null; abpfiff: number | null; gestrichen: boolean; nichtAngetreten: string | null; wertung: string | null;
+			/** Grümpelturnier; fehlt bei älteren Laptop-Versionen */
+			ko?: { heimId: number | null; gastId: number | null; heimFest: boolean; gastFest: boolean; entscheidung: string | null; viererHeim: number | null; viererGast: number | null };
 		};
 		ereignisse: { art: string; seite: string; detail: string | null; halbzeit: number; spielzeitMs: number; zeit: string }[];
 	}[];
@@ -50,15 +52,17 @@ export type HochDaten = {
 /** Je Spiel gewinnt der Stand aus der Halle. Wurde das Spiel inzwischen auch am Server geändert, steht das als Konflikt im Protokoll. */
 export async function hochUebernehmen(d: HochDaten) {
 	const db = await getDb();
-	const { protokoll } = await import('./turnier.ts');
+	const { mitSeiten, protokoll } = await import('./turnier.ts');
+	const { finalrundenFuellen } = await import('./ko.ts');
 	const { zeitgeberPlanen } = await import('./uhr.ts');
 	const { senden } = await import('./live.ts');
 	const { HALLE } = await import('./akteur.ts');
 	const runden = new Set<number>();
 	let konflikte = 0;
 	for (const s of d.spiele) {
-		const vorher = await db.query.spiel.findFirst({ where: eq(t.spiel.id, s.id), with: { gruppe: true, heim: true, gast: true } });
-		const name = vorher ? `${vorher.gruppe.name} Spiel ${vorher.nr} ${vorher.heim.name} – ${vorher.gast.name}` : `Spiel ${s.id}`;
+		const roh = await db.query.spiel.findFirst({ where: eq(t.spiel.id, s.id), with: { gruppe: true, heim: true, gast: true } });
+		const vorher = roh && mitSeiten(roh);
+		const name = vorher ? `${vorher.gruppe.name} ${vorher.titel} ${vorher.heim.name} – ${vorher.gast.name}` : `Spiel ${s.id}`;
 		if (!vorher) {
 			konflikte++;
 			await protokoll('sync.konflikt', `Konflikt: ${name} aus der Halle gibt es am Server nicht mehr – Hallen-Stand verworfen`, { spielId: s.id }, HALLE);
@@ -79,7 +83,8 @@ export async function hochUebernehmen(d: HochDaten) {
 				.update(t.spiel)
 				.set({
 					status: w.status, phase: w.phase, toreHeim: w.toreHeim, toreGast: w.toreGast, gelaufenMs: w.gelaufenMs, laeuftSeit: w.laeuftSeit,
-					pauseSeit: w.pauseSeit, anpfiff: w.anpfiff, abpfiff: w.abpfiff, gestrichen: w.gestrichen, nichtAngetreten: w.nichtAngetreten, wertung: w.wertung
+					pauseSeit: w.pauseSeit, anpfiff: w.anpfiff, abpfiff: w.abpfiff, gestrichen: w.gestrichen, nichtAngetreten: w.nichtAngetreten, wertung: w.wertung,
+					...(w.ko && vorher.gruppe.art === 'ko' ? w.ko : {})
 				})
 				.where(eq(t.spiel.id, s.id));
 			await tx.delete(t.spielereignis).where(eq(t.spielereignis.spielId, s.id));
@@ -96,7 +101,10 @@ export async function hochUebernehmen(d: HochDaten) {
 			.values(d.protokoll.map((p) => ({ ...p, zeit: new Date(p.zeit), daten: { ...((p.daten as object | null) ?? {}), halle: true } })))
 			.onConflictDoNothing({ target: t.ereignis.uid });
 	if (d.spiele.length) await protokoll('sync.halle', `Hallen-Laptop: ${d.spiele.length} Spiele übernommen${konflikte ? `, ${konflikte} Konflikte` : ''}`, null, HALLE);
-	for (const r of runden) senden(r, { typ: 'stand' });
+	for (const r of runden) {
+		await finalrundenFuellen(r);
+		senden(r, { typ: 'stand' });
+	}
 	return { spiele: d.spiele.length, konflikte };
 }
 

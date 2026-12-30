@@ -6,6 +6,18 @@ export type Aenderung = { version: string; datum: string; titel: string; punkte:
 
 export const AENDERUNGEN: Aenderung[] = [
 	{
+		version: '0.18.0',
+		datum: '2026-12-30',
+		titel: 'Grümpelturnier',
+		punkte: [
+			'Neue Turnierart „Grümpelturnier“: Kategorien mit eigenen Gruppen, Startzeit und Finalrunde (Viertelfinale, Halbfinale oder Platzierungsspiele)',
+			'K.-o.-Spiele füllen sich nach den Ergebnissen selbst; bei völligem Gleichstand legt der Kommissär die Mannschaft fest',
+			'Eine Spielzeit ohne Halbzeit; K.-o.-Spiele bei Gleichstand mit Golden Goal und danach 4-Meter-Schießen',
+			'Zeitplan mischt die Kategorien, Finali am Schluss; Zeiten stimmen auch nach Mitternacht',
+			'Der Radball-Cup bleibt unverändert'
+		]
+	},
+	{
 		version: '0.17.0',
 		datum: '2026-12-22',
 		titel: 'Einladungslinks',

@@ -18,6 +18,8 @@ export const bewerb = pgTable('bewerb', {
 	id: serial('id').primaryKey(),
 	name: text('name').notNull(),
 	veranstalter: text('veranstalter').notNull().default(''),
+	/** radball (Cup, zwei Halbzeiten) | gruempel (Kategorien, eine Spielzeit, Finalrunde) */
+	art: text('art').notNull().default('radball'),
 	erstelltAm: timestamp('erstellt_am', { withTimezone: true }).notNull().defaultNow()
 });
 
@@ -65,7 +67,19 @@ export const gruppe = pgTable('gruppe', {
 	/** „auto“ oder Feldnummer als Text. */
 	feld: text('feld').notNull().default('auto'),
 	/** Gruppen mit gleichem Schlüssel spielen im Wechsel. */
-	zyklus: text('zyklus')
+	zyklus: text('zyklus'),
+	/** 2 = zwei Halbzeiten, 1 = eine durchgehende Spielzeit (Dauer steht in „halbzeit“) */
+	halbzeiten: integer('halbzeiten').notNull().default(2),
+	/** gruppe (jeder gegen jeden) | ko (Finalrunde einer Kategorie) */
+	art: text('art').notNull().default('gruppe'),
+	/** Grümpelturnier: Kategorie, z. B. „C“ */
+	kategorie: text('kategorie'),
+	/** Grümpelturnier: Spiele nicht vor dieser Uhrzeit (HH:MM) */
+	fruehestens: text('fruehestens'),
+	/** Finalrunde: Vorlage (siehe #lib/domain/ko.ts) */
+	modus: text('modus'),
+	/** Finalrunde: Dauer des Golden Goals in Minuten, 0 = gleich 4-Meter-Schießen */
+	goldenGoal: integer('golden_goal').notNull().default(0)
 });
 
 /** Mannschaft eines Bewerbs (Verein + Nummer). Spielernamen kommen erst später und nie öffentlich. */
@@ -102,12 +116,20 @@ export const spiel = pgTable('spiel', {
 		.notNull()
 		.references(() => gruppe.id, { onDelete: 'cascade' }),
 	nr: integer('nr').notNull(),
-	heimId: integer('heim_id')
-		.notNull()
-		.references(() => mannschaft.id),
-	gastId: integer('gast_id')
-		.notNull()
-		.references(() => mannschaft.id),
+	/** leer, solange bei einem K.-o.-Spiel die Mannschaft noch nicht feststeht */
+	heimId: integer('heim_id').references(() => mannschaft.id),
+	gastId: integer('gast_id').references(() => mannschaft.id),
+	/** K.-o.-Spiel: Name („Halbfinale 1“) und Herkunft der Mannschaften (G:Gruppe:Rang | S:Spiel | V:Spiel) */
+	bezeichnung: text('bezeichnung'),
+	heimQuelle: text('heim_quelle'),
+	gastQuelle: text('gast_quelle'),
+	/** Mannschaft von Hand festgelegt (z. B. nach Losentscheid) – wird nicht mehr automatisch gefüllt */
+	heimFest: boolean('heim_fest').notNull().default(false),
+	gastFest: boolean('gast_fest').notNull().default(false),
+	/** K.-o.-Spiel entschieden durch: gg (Golden Goal) | 4m (4-Meter-Schießen) */
+	entscheidung: text('entscheidung'),
+	viererHeim: integer('vierer_heim'),
+	viererGast: integer('vierer_gast'),
 	feld: integer('feld').notNull().default(1),
 	start: integer('start').notNull().default(0),
 	/** geplant | laeuft | beendet */
@@ -124,7 +146,7 @@ export const spiel = pgTable('spiel', {
 	/** nur Hallen-Laptop: Zähler beim letzten Abgleich mit dem Server; rev ≠ basisRev = in der Halle geändert */
 	basisRev: integer('basis_rev').notNull().default(0),
 	// Uhr (der Server hält den Stand, die Geräte rechnen nur hoch)
-	/** geplant | h1 | hp (Halbzeitpause) | h2 | ende */
+	/** geplant | h1 | hp (Halbzeitpause) | h2 | gg (Golden Goal) | 4m (4-Meter-Schießen) | ende */
 	phase: text('phase').notNull().default('geplant'),
 	/** bereits gelaufene Spielzeit der aktuellen Halbzeit in ms (ohne den laufenden Abschnitt) */
 	gelaufenMs: integer('gelaufen_ms').notNull().default(0),
@@ -143,12 +165,13 @@ export const spielereignis = pgTable('spielereignis', {
 	spielId: integer('spiel_id')
 		.notNull()
 		.references(() => spiel.id, { onDelete: 'cascade' }),
-	/** tor | strafe */
+	/** tor | strafe | vierer (Treffer im 4-Meter-Schießen) */
 	art: text('art').notNull(),
 	/** heim | gast */
 	seite: text('seite').notNull(),
 	/** bei Strafen: Verwarnung | 4-m-Strafstoß | Ausschluss */
 	detail: text('detail'),
+	/** 1 | 2 | 3 = Golden Goal | 4 = 4-Meter-Schießen */
 	halbzeit: integer('halbzeit').notNull(),
 	spielzeitMs: integer('spielzeit_ms').notNull(),
 	zeit: timestamp('zeit', { withTimezone: true }).notNull().defaultNow()

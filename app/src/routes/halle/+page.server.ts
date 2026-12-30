@@ -29,7 +29,7 @@ export const load: PageServerLoad = async ({ url }) => {
 	const db = await getDb();
 	// Runden: die nächsten bzw. heutigen zuerst
 	const runden = await db
-		.select({ id: t.runde.id, nr: t.runde.nr, ort: t.runde.ort, datum: t.runde.datum, bewerb: t.bewerb.name })
+		.select({ id: t.runde.id, nr: t.runde.nr, ort: t.runde.ort, datum: t.runde.datum, bewerb: t.bewerb.name, art: t.bewerb.art })
 		.from(t.runde)
 		.innerJoin(t.bewerb, eq(t.bewerb.id, t.runde.bewerbId))
 		.orderBy(desc(t.runde.datum), asc(t.runde.nr));

@@ -5,14 +5,16 @@
 // - Prognose: nie früher als geplant (Mannschaften und Publikum richten sich nach dem Plan).
 // - Neuplanung nach Verschieben: ohne Untergrenze, ab Turnierbeginn.
 // Zeiten in Minuten ab Mitternacht (Bruchteile erlaubt).
-import { dauer, type ZPause } from './zeitplan.ts';
+import { dauer, ueberPausen, type ZPause } from './zeitplan.ts';
 
-export type AGruppe = { id: number; halbzeit: number; halbzeitpause: number; pauseNachSpiel: number; zyklus?: string | null };
+export type AGruppe = { id: number; halbzeit: number; halbzeitpause: number; halbzeiten?: number; pauseNachSpiel: number; zyklus?: string | null; fruehestens?: number | null };
 export type ASpiel = {
 	id: number;
 	gruppeId: number;
 	heim: number;
 	gast: number;
+	/** K.-o.-Spiel: erst nach diesen Spielen möglich */
+	nach?: number[];
 	/** geplante Anfangszeit */
 	plan: number;
 	/** schon gespielt bzw. laufend: tatsächlicher Anfang und (erwartetes) Ende */
@@ -29,25 +31,16 @@ export type AEingabe = {
 	nichtVorPlan: boolean;
 };
 
-function ueberPausen(start: number, d: number, pausen: ZPause[]) {
-	let st = start;
-	for (let geaendert = true; geaendert; ) {
-		geaendert = false;
-		for (const p of pausen)
-			if (st < p.beginn + p.dauer && st + d > p.beginn) {
-				st = p.beginn + p.dauer;
-				geaendert = true;
-			}
-	}
-	return st;
-}
-
 export function ablaufBerechnen(e: AEingabe): Map<number, { start: number; ende: number }> {
 	const gruppe = new Map(e.gruppen.map((g) => [g.id, g]));
 	const aus = new Map<number, { start: number; ende: number }>();
 	const pos = e.felder.map(() => 0);
 	const feldEnde = e.felder.map(() => ({ ende: e.beginn, gruppeId: null as number | null }));
 	const frei = new Map<number, number>(); // Mannschaft → Ende ihres letzten Spiels
+
+	const alleIds = new Set(e.felder.flat().map((s) => s.id));
+	/** wartet noch auf ein Spiel, das (auf einem anderen Feld) noch nicht eingeplant ist */
+	const wartet = (s: ASpiel) => !s.ist && !!s.nach?.some((id) => alleIds.has(id) && !aus.has(id));
 
 	const kandidat = (f: number) => {
 		const s = e.felder[f][pos[f]];
@@ -61,6 +54,8 @@ export function ablaufBerechnen(e: AEingabe): Map<number, { start: number; ende:
 			const b = frei.get(m);
 			if (b !== undefined) st = Math.max(st, b + G.pauseNachSpiel);
 		}
+		for (const id of s.nach ?? []) st = Math.max(st, (aus.get(id)?.ende ?? -Infinity) + G.pauseNachSpiel);
+		if (G.fruehestens != null) st = Math.max(st, G.fruehestens);
 		if (e.nichtVorPlan) st = Math.max(st, s.plan);
 		st = ueberPausen(st, dauer(G), e.pausen);
 		return { s, start: st, ende: st + dauer(G) };
@@ -70,8 +65,9 @@ export function ablaufBerechnen(e: AEingabe): Map<number, { start: number; ende:
 	for (;;) {
 		let best: ReturnType<typeof kandidat> | null = null;
 		let bestFeld = -1;
-		for (let f = 0; f < e.felder.length; f++) {
-			if (pos[f] >= e.felder[f].length) continue;
+		const offen = e.felder.map((_, f) => f).filter((f) => pos[f] < e.felder[f].length);
+		const bereit = offen.filter((f) => !wartet(e.felder[f][pos[f]]));
+		for (const f of bereit.length ? bereit : offen) {
 			const k = kandidat(f);
 			if (!best || k.start < best.start) {
 				best = k;
@@ -93,6 +89,12 @@ export function minutenWien(ms: number): number {
 		.formatToParts(new Date(ms))
 		.reduce<Record<string, number>>((o, p) => (p.type === 'literal' ? o : { ...o, [p.type]: Number(p.value) }), {});
 	return t.hour * 60 + t.minute + t.second / 60;
+}
+
+/** Wie minutenWien, aber nach Mitternacht weitergezählt (24:10 = 1450), wenn das Turnier am Nachmittag oder Abend begonnen hat. */
+export function tagesMinuten(ms: number, beginn: number): number {
+	const m = minutenWien(ms);
+	return beginn >= 12 * 60 && m < 6 * 60 ? m + 1440 : m;
 }
 
 /** Verspätung in ganzen Minuten (positiv = später als geplant). */

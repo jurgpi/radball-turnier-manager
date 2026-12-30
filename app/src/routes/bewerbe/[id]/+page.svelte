@@ -2,9 +2,12 @@
 	import { enhance } from '$app/forms';
 	import Icon from '#lib/Icon.svelte';
 	import RundenDatum from '#lib/RundenDatum.svelte';
+	import { rundenTitel } from '#lib/runde.ts';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
+	const gruempel = $derived(data.bewerb.art === 'gruempel');
+	const titel = (r: { nr: number; ort: string }) => rundenTitel({ ...r, art: data.bewerb.art });
 	let loeschen = $state<number | null>(null);
 	const wann = (iso: string) => new Date(iso + 'T12:00').toLocaleDateString('de-AT', { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' });
 </script>
@@ -24,10 +27,10 @@
 				<div class="kopfzeile">
 					<RundenDatum iso={r.datum} />
 					<div class="text">
-						<h3>{r.nr}. Runde · {r.ort}</h3>
-						<p class="sub">{wann(r.datum)}, {r.beginn} Uhr<br />{r.gruppen.length} {r.gruppen.length === 1 ? 'Gruppe' : 'Gruppen'}</p>
+						<h3>{titel(r)}</h3>
+						<p class="sub">{wann(r.datum)}, {r.beginn} Uhr<br />{r.gruppen.filter((g) => g.art !== 'ko').length} {r.gruppen.filter((g) => g.art !== 'ko').length === 1 ? 'Gruppe' : 'Gruppen'}</p>
 					</div>
-					<button class="icon" type="button" aria-label="{r.nr}. Runde löschen" onclick={() => (loeschen = r.id)}><Icon name="zu" groesse={16} /></button>
+					<button class="icon" type="button" aria-label="{titel(r)} löschen" onclick={() => (loeschen = r.id)}><Icon name="zu" groesse={16} /></button>
 				</div>
 				<div class="bar">
 					<a class="btn p" href="/runden/{r.id}">Planung</a>
@@ -37,7 +40,7 @@
 				{#if loeschen === r.id}
 					<form method="POST" action="?/loeschen" use:enhance={() => async ({ update }) => { loeschen = null; await update(); }} class="bar">
 						<input type="hidden" name="id" value={r.id} />
-						<span class="sub">{r.nr}. Runde in {r.ort} mit allen Gruppen und Spielen löschen? Das lässt sich nicht rückgängig machen.</span>
+						<span class="sub">{titel(r)} mit allen Gruppen und Spielen löschen? Das lässt sich nicht rückgängig machen.</span>
 						<button class="danger sm">Ja, löschen</button>
 						<button class="sm" type="button" onclick={() => (loeschen = null)}>Abbrechen</button>
 					</form>
@@ -47,12 +50,12 @@
 	</div>
 
 	<form method="POST" action="?/runde" use:enhance class="panel">
-		<h3>Neue Runde</h3>
+		<h3>{gruempel ? 'Neuer Turniertag' : 'Neue Runde'}</h3>
 		<div class="bar" style="align-items:end">
 			<label class="f">Spielort<input name="ort" required placeholder="z. B. Sulz" /></label>
 			<label class="f">Datum<input name="datum" type="date" required /></label>
-			<label class="f">Beginn<input name="beginn" type="time" value="09:00" /></label>
-			<button class="p">Runde anlegen</button>
+			<label class="f">Beginn<input name="beginn" type="time" value={gruempel ? '17:00' : '09:00'} /></label>
+			<button class="p">{gruempel ? 'Turniertag anlegen' : 'Runde anlegen'}</button>
 		</div>
 	</form>
 </div>

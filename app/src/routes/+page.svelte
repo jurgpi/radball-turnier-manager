@@ -2,6 +2,7 @@
 	import { enhance } from '$app/forms';
 	import Icon from '#lib/Icon.svelte';
 	import RundenDatum from '#lib/RundenDatum.svelte';
+	import { rundenTitel } from '#lib/runde.ts';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -27,7 +28,7 @@
 					<li>
 						<a href="/runden/{r.id}">
 							<RundenDatum iso={r.datum} />
-							<span class="text"><b>{r.nr}. Runde · {r.ort}</b><span class="sub">{wann(r.datum)}</span></span>
+							<span class="text"><b>{rundenTitel({ ...r, art: b.art })}</b><span class="sub">{wann(r.datum)}</span></span>
 							{#if r.datum === heute}<span class="pill l">heute</span>{/if}
 							<Icon name="weiter" />
 						</a>
@@ -44,6 +45,9 @@
 		{#if form?.fehler}<p class="err">{form.fehler}</p>{/if}
 		<div class="bar" style="align-items:end">
 			<label class="f">Name<input name="name" required placeholder="z. B. Landesmeisterschaft 2027" /></label>
+			<label class="f">Turnierart
+				<select name="art"><option value="radball">Radball (Cup, Meisterschaft)</option><option value="gruempel">Grümpelturnier (Kategorien mit Finalrunde)</option></select>
+			</label>
 			<label class="f">Veranstalter<input name="veranstalter" placeholder="z. B. Landesverband" /></label>
 			<button class="p">Anlegen</button>
 		</div>

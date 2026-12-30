@@ -2,7 +2,7 @@
 	import { onDestroy, onMount } from 'svelte';
 	import { enhance } from '$app/forms';
 	import { page } from '$app/state';
-	import { anzeige, mmss, phaseText, type Phase } from '#lib/domain/uhr.ts';
+	import { abschnitt, anzeige, mmss, phasenName, type Phase } from '#lib/domain/uhr.ts';
 	import { uhrzeit } from '#lib/domain/zeitplan.ts';
 	import { liveVerbindung } from '#lib/client/live.svelte.ts';
 	import type { LiveStand } from '#lib/server/live.ts';
@@ -29,7 +29,7 @@
 	const verzug = (s: Sp) => (s.status === 'geplant' && zaehlt(s) ? s.prognose - s.start : 0);
 	const maxVerzug = $derived(Math.max(0, ...(stand?.spiele ?? []).map(verzug)));
 	const endeVerzug = $derived(stand?.ende.prognose != null && stand.ende.plan != null ? stand.ende.prognose - stand.ende.plan : 0);
-	const uhrVon = (s: Sp) => anzeige({ phase: s.phase as Phase, gelaufenMs: s.gelaufenMs, laeuftSeit: s.laeuftSeit, pauseSeit: s.pauseSeit, halbzeitMin: s.halbzeitMin, pauseMin: s.pauseMin }, z.jetzt);
+	const uhrVon = (s: Sp) => anzeige({ phase: s.phase as Phase, gelaufenMs: s.gelaufenMs, laeuftSeit: s.laeuftSeit, pauseSeit: s.pauseSeit, halbzeitMin: s.halbzeitMin, pauseMin: s.pauseMin, ggMin: s.ggMin }, z.jetzt);
 	const band = (feld: number) => z.signale.find((s) => s.feld === feld && s.art !== 'anpfiff' && s.bis > Date.now()) ?? null;
 	const name = (s: Sp, seite: string) => (seite === 'heim' ? s.heimKurz : s.gastKurz);
 	const ereignisse = $derived(
@@ -82,11 +82,11 @@
 						<h2>{mehrFelder ? `Feld ${f.feld}` : 'Aktuelles Spiel'}</h2>
 						<span class="sp"></span>
 						{#if s && verzug(s) >= 1}<span class="pill d">+{verzug(s)} min</span>{/if}
-						{#if s}<span class="pill {s.phase === 'geplant' ? 'n' : s.phase === 'hp' ? 'd' : 'l'}">{phaseText[s.phase as Phase]}</span>{/if}
+						{#if s}<span class="pill {s.phase === 'geplant' ? 'n' : s.phase === 'hp' ? 'd' : 'l'}">{phasenName(s)}</span>{/if}
 					</div>
 					{#if s}
 						{@const u = uhrVon(s)}
-						<p class="sub">{s.gruppe} · Spiel {s.nr} · Plan {uhrzeit(s.start)}{#if s.phase === 'geplant' && verzug(s) >= 1} · neu {uhrzeit(s.prognose)}{/if}</p>
+						<p class="sub">{s.gruppe} · {s.titel} · Plan {uhrzeit(s.start)}{#if s.phase === 'geplant' && verzug(s) >= 1} · neu {uhrzeit(s.prognose)}{/if}</p>
 						<div class="brett">
 							<span class="team">{s.heim}</span>
 							<span class="tore">{s.toreHeim} : {s.toreGast}</span>
@@ -131,7 +131,7 @@
 			<section class="panel">
 				<h2>Letzte Ereignisse</h2>
 				{#each ereignisse as { e, s } (e.id)}
-					<div class="row"><span>{mmss(e.spielzeitMs)} · {e.halbzeit}. HZ · {s.gruppe}</span><span>{e.art === 'tor' ? 'Tor' : e.detail} {name(s, e.seite)}</span></div>
+					<div class="row"><span>{e.halbzeit === 4 ? '' : `${mmss(e.spielzeitMs)} · `}{abschnitt(e.halbzeit, s.halbzeiten)} · {s.gruppe}</span><span>{e.art === 'tor' ? 'Tor' : e.detail} {name(s, e.seite)}</span></div>
 				{:else}<p class="sub">Noch keine Tore oder Strafen in den laufenden Spielen.</p>{/each}
 			</section>
 		</div>

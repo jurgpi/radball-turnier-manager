@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { onDestroy, onMount } from 'svelte';
-	import { anzeige, mmss, phaseText, type Phase } from '#lib/domain/uhr.ts';
+	import { abschnitt, anzeige, mmss, phasenName, type Phase } from '#lib/domain/uhr.ts';
 	import { uhrzeit } from '#lib/domain/zeitplan.ts';
 	import { liveVerbindung, sendeAktion } from '#lib/client/live.svelte.ts';
 	import { signalTon, tonAktivieren, tonBereit } from '#lib/client/buzzer.ts';
@@ -34,7 +34,7 @@
 	const spiel = $derived(feldDaten?.spiel ?? null);
 	const uhr = $derived(
 		spiel
-			? anzeige({ phase: spiel.phase as Phase, gelaufenMs: spiel.gelaufenMs, laeuftSeit: spiel.laeuftSeit, pauseSeit: spiel.pauseSeit, halbzeitMin: spiel.halbzeitMin, pauseMin: spiel.pauseMin }, z.jetzt)
+			? anzeige({ phase: spiel.phase as Phase, gelaufenMs: spiel.gelaufenMs, laeuftSeit: spiel.laeuftSeit, pauseSeit: spiel.pauseSeit, halbzeitMin: spiel.halbzeitMin, pauseMin: spiel.pauseMin, ggMin: spiel.ggMin }, z.jetzt)
 			: null
 	);
 	const ereignisse = $derived(spiel ? (stand?.ereignisse ?? []).filter((e) => e.spielId === spiel.id).reverse() : []);
@@ -60,8 +60,14 @@
 			/* egal */
 		}
 	}
-	// Spielzeit der 2. Halbzeit abgelaufen: Hauptknopf führt zum Beenden statt zum Weiterlaufen
-	const zeitAus = $derived(!!spiel && !!uhr && spiel.phase === 'h2' && !uhr.laeuft && uhr.restMs === 0);
+	const letzterAbschnitt = $derived(!!spiel && (spiel.phase === 'h2' || (spiel.phase === 'h1' && spiel.halbzeiten === 1)));
+	const vierer = $derived(spiel?.phase === '4m');
+	// K.-o.-Spiel ohne Sieger: erst Golden Goal, dann 4-Meter-Schießen
+	const remis = $derived(!!spiel?.ko && spiel.toreHeim === spiel.toreGast && (spiel.viererHeim ?? 0) === (spiel.viererGast ?? 0));
+	const abgelaufen = $derived(!!uhr && !uhr.laeuft && uhr.restMs === 0 && (letzterAbschnitt || spiel?.phase === 'gg'));
+	// Spiel entschieden und Zeit aus: Hauptknopf führt zum Beenden statt zum Weiterlaufen
+	const zeitAus = $derived(!!spiel && !remis && (abgelaufen || vierer || spiel.phase === 'gg'));
+	const weiterMit = $derived(!spiel || !remis || !abgelaufen ? '' : letzterAbschnitt && spiel.ggMin > 0 ? 'Golden Goal starten' : '4-Meter-Schießen');
 	function hauptknopf() {
 		if (!spiel || !uhr) return;
 		if (zeitAus) bestaetigeEnde = true;
@@ -69,7 +75,7 @@
 		else los({ art: 'start' });
 	}
 	const hauptText = $derived(
-		!spiel || !uhr ? '' : zeitAus ? 'Spiel beenden' : spiel.phase === 'geplant' ? 'Anpfiff' : spiel.phase === 'hp' ? '2. Halbzeit starten' : uhr.laeuft ? 'Stopp' : 'Weiter'
+		!spiel || !uhr ? '' : zeitAus ? 'Spiel beenden' : weiterMit ? weiterMit : vierer ? 'Treffer eintragen' : spiel.phase === 'geplant' ? 'Anpfiff' : spiel.phase === 'hp' ? '2. Halbzeit starten' : uhr.laeuft ? 'Stopp' : 'Weiter'
 	);
 	function taste(e: KeyboardEvent) {
 		const ziel = e.target as HTMLElement;
@@ -79,7 +85,7 @@
 			hauptknopf();
 		} else if (e.key === 'h' || e.key === 'H') los({ art: 'hupe' });
 	}
-	const seiten = $derived(spiel ? [{ seite: 'heim' as const, nm: spiel.heim, tore: spiel.toreHeim }, { seite: 'gast' as const, nm: spiel.gast, tore: spiel.toreGast }] : []);
+	const seiten = $derived(spiel ? [{ seite: 'heim' as const, nm: spiel.heim, tore: spiel.toreHeim, vm: spiel.viererHeim ?? 0 }, { seite: 'gast' as const, nm: spiel.gast, tore: spiel.toreGast, vm: spiel.viererGast ?? 0 }] : []);
 	const seiteName = (s: string) => (s === 'heim' ? spiel?.heimKurz : spiel?.gastKurz);
 </script>
 
@@ -114,38 +120,40 @@
 	{:else if !spiel || !uhr}
 		<div class="panel"><h3>Alle Spiele{mehrFelder ? ` auf Feld ${feld}` : ''} sind beendet.</h3></div>
 	{:else}
-		<p class="sub">{spiel.gruppe} · Spiel {spiel.nr} · Plan {uhrzeit(spiel.start)}{#if spiel.status === "geplant" && spiel.prognose !== spiel.start} · voraussichtlich <b>{uhrzeit(spiel.prognose)}</b>{/if} · 2 × {spiel.halbzeitMin} min, Pause {spiel.pauseMin} min</p>
+		<p class="sub">{spiel.gruppe} · {spiel.titel} · Plan {uhrzeit(spiel.start)}{#if spiel.status === "geplant" && spiel.prognose !== spiel.start}{" · "}voraussichtlich <b>{uhrzeit(spiel.prognose)}</b>{/if} · {#if spiel.halbzeiten === 1}{spiel.halbzeitMin} min{#if spiel.ko}, bei Gleichstand {spiel.ggMin ? `Golden Goal ${spiel.ggMin} min, dann ` : ''}4-Meter-Schießen{/if}{:else}2 × {spiel.halbzeitMin} min, Pause {spiel.pauseMin} min{/if}</p>
 		<div class="court">
 			<div class="timerbox">
 				{#if band}<div class="band fc{feld}" role="status">{band.text}</div>{/if}
-				<div class="phase">{phaseText[spiel.phase as Phase]}</div>
+				<div class="phase">{phasenName(spiel)}</div>
 				<div class="uhr" class:warn={uhr.art === 'spiel' && uhr.restMs > 0 && uhr.restMs <= 60_000} class:crit={uhr.art === 'spiel' && uhr.restMs > 0 && uhr.restMs <= 10_000} class:aus={uhr.art === 'spiel' && uhr.restMs === 0}>{uhr.text}</div>
 				<div class="bar mitte">
-					<button class="p gross" disabled={beschaeftigt} onclick={hauptknopf}>{hauptText}</button>
-					{#if spiel.phase === 'h1' || spiel.phase === 'h2'}
+					<button class="p gross" disabled={beschaeftigt || !spiel.bereit || (vierer && remis)} onclick={hauptknopf}>{hauptText}</button>
+					{#if spiel.phase === 'h1' || spiel.phase === 'h2' || spiel.phase === 'gg'}
 						<button onclick={() => los({ art: 'korrektur', ms: -10_000 })}>−10 s</button>
 						<button onclick={() => los({ art: 'korrektur', ms: 10_000 })}>+10 s</button>
 					{/if}
-					{#if spiel.phase === 'h1'}<button onclick={() => los({ art: 'halbzeit' })}>Halbzeit</button>{/if}
-					{#if spiel.phase === 'h2' && !zeitAus}<button onclick={() => (bestaetigeEnde = true)}>Spiel beenden</button>{/if}
+					{#if spiel.phase === 'h1' && spiel.halbzeiten !== 1}<button onclick={() => los({ art: 'halbzeit' })}>Halbzeit</button>{/if}
+					{#if letzterAbschnitt && !zeitAus && !remis}<button onclick={() => (bestaetigeEnde = true)}>Spiel beenden</button>{/if}
 					<button class="hupe" onclick={() => los({ art: 'hupe' })}>Hupe jetzt</button>
 				</div>
+				{#if !spiel.bereit}<div class="bestaetigen">Die Mannschaften stehen noch nicht fest. Bei Gleichstand in der Gruppe im <a href="/runden/{data.rundeId}/spielplan">Spielplan</a> festlegen.</div>{/if}
 				<div class="hinweis">Leertaste oder USB-Buzzer: Start / Stopp · Taste H: Hupe</div>
 				{#if bestaetigeEnde}
 					<div class="bestaetigen">
-						Spiel mit {spiel.toreHeim} : {spiel.toreGast} beenden und Ergebnis sperren?
+						Spiel mit {spiel.toreHeim} : {spiel.toreGast}{vierer ? ` (4-Meter-Schießen ${spiel.viererHeim ?? 0} : ${spiel.viererGast ?? 0})` : ''} beenden und Ergebnis sperren?
 						<button class="p" onclick={() => { bestaetigeEnde = false; los({ art: 'ende' }); }}>Ja, beenden</button>
 						<button onclick={() => (bestaetigeEnde = false)}>Abbrechen</button>
 					</div>
 				{/if}
 				<div class="seiten">
-					{#each seiten as { seite, nm, tore } (seite)}
+					{#each seiten as { seite, nm, tore, vm } (seite)}
 						<div class="seite">
 							<div class="team">{nm}</div>
 							<div class="tore">{tore}</div>
+							{#if vierer}<div class="vierer">4-m-Treffer: <b>{vm}</b></div>{/if}
 							<div class="bar mitte">
-								<button class="tor" onclick={() => los({ art: 'tor', seite })}>Tor +</button>
-								<button class="minus" aria-label="Tor abziehen" onclick={() => los({ art: 'torMinus', seite })}>−</button>
+								<button class="tor" onclick={() => los({ art: 'tor', seite })}>{vierer ? 'Treffer +' : 'Tor +'}</button>
+								<button class="minus" aria-label={vierer ? 'Treffer abziehen' : 'Tor abziehen'} onclick={() => los({ art: 'torMinus', seite })}>−</button>
 							</div>
 							<div class="strafen">
 								{#each ['Verwarnung', '4-m-Strafstoß', 'Ausschluss'] as d (d)}
@@ -162,7 +170,7 @@
 						{#if sonderfall}
 							<div class="bestaetigen">
 								{#if sonderfall === 'streichen'}
-									{spiel.heim} – {spiel.gast} {spiel.status === 'laeuft' ? 'abbrechen und streichen' : 'streichen'}? Das Spiel zählt dann nicht für die Tabelle.
+									{spiel.heim} – {spiel.gast} {spiel.status === 'laeuft' ? 'abbrechen und streichen' : 'streichen'}? {spiel.ko ? 'Für das nächste Spiel muss die Mannschaft dann im Spielplan festgelegt werden.' : 'Das Spiel zählt dann nicht für die Tabelle.'}
 								{:else}
 									{sonderfall === 'heim' ? spiel.heim : spiel.gast} nicht angetreten? {sonderfall === 'heim' ? spiel.gast : spiel.heim} gewinnt laut Wertung der Runde.
 								{/if}
@@ -171,7 +179,7 @@
 							</div>
 						{:else}
 							<div class="sonder">
-								{#if spiel.phase === 'geplant'}
+								{#if spiel.phase === 'geplant' && spiel.bereit}
 									<button onclick={() => (sonderfall = 'heim')}>{spiel.heimKurz} nicht angetreten</button>
 									<button onclick={() => (sonderfall = 'gast')}>{spiel.gastKurz} nicht angetreten</button>
 								{/if}
@@ -186,7 +194,7 @@
 			<div class="panel">
 				<div class="bar"><h3>Spielprotokoll</h3><span class="sp"></span><button class="sm" disabled={!ereignisse.length} onclick={() => los({ art: 'rueckgaengig' })}>Letzte Eingabe rückgängig</button></div>
 				{#each ereignisse as e (e.id)}
-					<div class="row"><span>{mmss(e.spielzeitMs)} · {e.halbzeit}. HZ</span><span>{e.art === 'tor' ? 'Tor' : e.detail} {seiteName(e.seite)}</span></div>
+					<div class="row"><span>{e.halbzeit === 4 ? '' : `${mmss(e.spielzeitMs)} · `}{abschnitt(e.halbzeit, spiel.halbzeiten)}</span><span>{e.art === 'tor' ? 'Tor' : e.detail} {seiteName(e.seite)}</span></div>
 				{:else}<p class="sub">Noch keine Ereignisse.</p>{/each}
 				<h3>Als Nächstes</h3>
 					{#if feldDaten?.naechste.length}
@@ -245,6 +253,8 @@
 	.tore { font-family: var(--display); font-weight: 800; font-size: 72px; line-height: 1; }
 	.timerbox button.tor { background: #fff; color: #0c1e44; width: 140px; min-height: 72px; font-size: 22px; font-weight: 700; }
 	.timerbox button.minus { background: transparent; border: 1px solid #3b5590; min-height: 72px; min-width: 56px; font-size: 26px; }
+	.vierer { font-size: 18px; color: #f2b33d; }
+	.bestaetigen a { color: inherit; }
 	.strafen { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 0.75fr) minmax(0, 1.2fr); gap: 8px; width: 100%; }
 	.timerbox button.strafe { background: #0c1e44; border: 1px solid #2a3f6e; font-size: 13px; padding: 4px 6px; min-height: 52px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 	.band { position: absolute; inset: 0 0 auto 0; padding: 8px 12px; border-radius: 14px 14px 0 0; font-family: var(--display); font-weight: 800; font-size: 26px; text-transform: uppercase; color: #0c1e44; z-index: 2; }

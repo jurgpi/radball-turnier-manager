@@ -64,6 +64,13 @@
       "when": 1797935416298,
       "tag": "0008_einladung",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798645137724,
+      "tag": "0009_gruempelturnier",
+      "breakpoints": true
     }
   ]
 }

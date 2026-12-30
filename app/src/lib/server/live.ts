@@ -1,9 +1,10 @@
 // Live-Kanal: verteilt Änderungen einer Runde an alle offenen Geräte (Gericht, Anzeigetafel, später Infoscreen/Fan-App).
 // Ein Server-Prozess (eine Container-Instanz bzw. der Hallen-Laptop) – daher genügt ein Ereignis-Bus im Speicher.
 import { EventEmitter } from 'node:events';
-import { tabelle, type Disqualifikation } from '#lib/domain/tabelle.ts';
 import { getDb, schema as t } from './db/index.ts';
-import { ladeRunde } from './turnier.ts';
+import { gruppenTabelle, ladeRunde } from './turnier.ts';
+import { ergebnisText } from '#lib/domain/ko.ts';
+import { dauer } from '#lib/domain/zeitplan.ts';
 import { prognose } from './ablauf.ts';
 import { gesamtWertung } from './gesamt.ts';
 import { istHalle, istOnline, jetzt } from './modus.ts';
@@ -43,15 +44,27 @@ export async function liveStand(rundeId: number) {
 		g.spiele.map((s) => ({
 			id: s.id,
 			nr: s.nr,
+			/** „Spiel 3“ bzw. „Halbfinale 1“ */
+			titel: s.titel,
+			ko: s.ko,
+			/** false: K.-o.-Spiel, bei dem die Mannschaften noch nicht feststehen */
+			bereit: s.bereit,
+			entscheidung: s.entscheidung,
+			viererHeim: s.viererHeim,
+			viererGast: s.viererGast,
+			ergebnis: ergebnisText(s),
 			gruppeId: g.id,
 			gruppe: g.name,
 			halbzeitMin: g.halbzeit,
 			pauseMin: g.halbzeitpause,
+			halbzeiten: g.halbzeiten,
+			ggMin: g.goldenGoal,
+			dauer: dauer(g),
 			feld: s.feld,
 			start: s.start,
 			/** voraussichtlicher Beginn (Minuten), aus Anpfiff/Abpfiff und laufender Uhr */
 			prognose: Math.round(p.get(s.id)?.start ?? s.start),
-			prognoseEnde: Math.round(p.get(s.id)?.ende ?? s.start + 2 * g.halbzeit + g.halbzeitpause),
+			prognoseEnde: Math.round(p.get(s.id)?.ende ?? s.start + dauer(g)),
 			heimId: s.heimId,
 			gastId: s.gastId,
 			nichtAngetreten: s.nichtAngetreten,
@@ -83,11 +96,7 @@ export async function liveStand(rundeId: number) {
 	const tabellen = Object.fromEntries(
 		r.gruppen.map((g) => {
 			const namen = new Map(g.mannschaften.map((m) => [m.mannschaftId, m.mannschaft.kurz || m.mannschaft.name]));
-			const z = tabelle(
-				[...namen.keys()],
-				g.spiele.map((s) => ({ heim: s.heimId, gast: s.gastId, toreHeim: s.toreHeim, toreGast: s.toreGast, beendet: s.status === 'beendet', gestrichen: s.gestrichen })),
-				new Map(g.mannschaften.filter((m) => m.dq).map((m) => [m.mannschaftId, m.dq as Disqualifikation]))
-			);
+			const z = gruppenTabelle(g);
 			return [
 				g.id,
 				z.map((x) => ({
@@ -117,7 +126,7 @@ export async function liveStand(rundeId: number) {
 		? { online: istOnline(), offen: (await db.select({ n: sql<number>`count(*)::int` }).from(t.spiel).where(ne(t.spiel.rev, t.spiel.basisRev)))[0]?.n ?? 0 }
 		: null;
 	// Gesamtwertung über die Runden – nur für Gruppen, bei denen mehr als eine Runde zählt
-	const gw = await gesamtWertung(r.id, r);
+	const gw = r.bewerb.art === 'gruempel' ? {} : await gesamtWertung(r.id, r);
 	const kurz = new Map(r.gruppen.flatMap((g) => g.mannschaften.map((m) => [m.mannschaftId, m.mannschaft.kurz || m.mannschaft.name] as const)));
 	const gesamt = Object.fromEntries(
 		Object.values(gw)
@@ -135,18 +144,20 @@ export async function liveStand(rundeId: number) {
 		halle,
 		gesamt,
 		serverZeit: jetzt(), // am Laptop in Serverzeit, damit die Uhren gleich laufen
-		runde: { id: r.id, nr: r.nr, ort: r.ort, felder: r.felder, bewerb: r.bewerb.name, datum: r.datum, beginn: r.beginn },
+		runde: { id: r.id, art: r.bewerb.art, nr: r.nr, ort: r.ort, felder: r.felder, bewerb: r.bewerb.name, datum: r.datum, beginn: r.beginn },
 		felder,
 		spiele: alle,
 		gruppen: r.gruppen.map((g) => ({
 			id: g.id,
 			name: g.name,
 			halbzeit: g.halbzeit,
+			halbzeiten: g.halbzeiten,
+			ko: g.art === 'ko',
 			mannschaften: g.mannschaften.map((m) => ({ id: m.mannschaftId, name: m.mannschaft.name, kurz: m.mannschaft.kurz || m.mannschaft.name }))
 		})),
 		pausen: r.pausen.map((x) => ({ beginn: x.beginn, dauer: x.dauer, name: x.bezeichnung })),
 		ende: {
-			plan: zaehlend.length ? Math.max(...zaehlend.map((s) => s.start + 2 * s.halbzeitMin + s.pauseMin)) : null,
+			plan: zaehlend.length ? Math.max(...zaehlend.map((s) => s.start + s.dauer)) : null,
 			prognose: zaehlend.length ? Math.max(...zaehlend.map((s) => s.prognoseEnde)) : null
 		},
 		runden,

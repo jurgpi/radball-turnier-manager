@@ -1,11 +1,12 @@
 <script lang="ts">
 	import { onDestroy, onMount } from 'svelte';
-	import { anzeige, phaseText, type Phase } from '#lib/domain/uhr.ts';
-	import { uhrzeit } from '#lib/domain/zeitplan.ts';
-	import { minutenWien } from '#lib/domain/ablauf.ts';
+	import { anzeige, phasenName, type Phase } from '#lib/domain/uhr.ts';
+	import { hhmm, uhrzeit } from '#lib/domain/zeitplan.ts';
+	import { tagesMinuten } from '#lib/domain/ablauf.ts';
 	import { liveVerbindung } from '#lib/client/live.svelte.ts';
 	import type { LiveStand } from '#lib/server/live.ts';
 	import Icon, { type IconName } from '#lib/Icon.svelte';
+	import { rundenTitel } from '#lib/runde.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -141,12 +142,12 @@
 			erinnerung = 'aus';
 		}
 	}
-	const jetztMin = $derived(minutenWien(z.jetzt));
+	const jetztMin = $derived(tagesMinuten(z.jetzt, hhmm(stand?.runde.beginn ?? '09:00')));
 	const mehrFelder = $derived((stand?.runde.felder ?? 1) > 1);
 	const sortiert = $derived(stand ? [...stand.spiele].sort((a, b) => a.prognose - b.prognose || a.feld - b.feld) : []);
 	const meine = $derived(sortiert.filter((s) => istFav(s.heimId) || istFav(s.gastId)));
 	const bald = $derived(meine.find((s) => s.status === 'geplant' && !s.gestrichen && !s.nichtAngetreten && s.prognose - jetztMin >= 0 && s.prognose - jetztMin <= 20));
-	const uhrVon = (s: Sp) => anzeige({ phase: s.phase as Phase, gelaufenMs: s.gelaufenMs, laeuftSeit: s.laeuftSeit, pauseSeit: s.pauseSeit, halbzeitMin: s.halbzeitMin, pauseMin: s.pauseMin }, z.jetzt);
+	const uhrVon = (s: Sp) => anzeige({ phase: s.phase as Phase, gelaufenMs: s.gelaufenMs, laeuftSeit: s.laeuftSeit, pauseSeit: s.pauseSeit, halbzeitMin: s.halbzeitMin, pauseMin: s.pauseMin, ggMin: s.ggMin }, z.jetzt);
 	const spaet = (s: Sp) => (s.status === 'geplant' ? s.prognose - s.start : 0);
 	const favName = (s: Sp) => (istFav(s.heimId) ? s.heim : s.gast);
 	const datum = (d: string) => {
@@ -165,13 +166,13 @@
 </script>
 
 <svelte:head>
-	<title>{stand ? `${stand.runde.nr}. Runde ${stand.runde.ort} · Radball` : 'Radball live'}</title>
+	<title>{stand ? `${rundenTitel(stand.runde, ' ')} · Radball` : 'Radball live'}</title>
 	<link rel="manifest" href="/runden/{rundeId}/fan/manifest.webmanifest" />
 	<meta name="theme-color" content="#1f4d9a" />
 </svelte:head>
 
 {#snippet stern(id: number, name: string)}
-	<button class="stern" class:an={istFav(id)} onclick={() => favUmschalten(id)} aria-label={istFav(id) ? `${name} nicht mehr folgen` : `${name} folgen`} aria-pressed={istFav(id)}><Icon name="stern" groesse={22} voll={istFav(id)} /></button>
+	{#if id > 0}<button class="stern" class:an={istFav(id)} onclick={() => favUmschalten(id)} aria-label={istFav(id) ? `${name} nicht mehr folgen` : `${name} folgen`} aria-pressed={istFav(id)}><Icon name="stern" groesse={22} voll={istFav(id)} /></button>{/if}
 {/snippet}
 
 {#snippet karte(s: Sp)}
@@ -183,21 +184,21 @@
 		<div class="oben">
 			<span>
 				{#if v >= 1}<s>{uhrzeit(s.start)}</s> <b class="neu">{uhrzeit(s.prognose)}</b>{:else}<b>{uhrzeit(s.prognose)}</b>{/if}
-				· {mehrFelder ? `Feld ${s.feld} · ` : ''}{s.gruppe}
+				· {mehrFelder ? `Feld ${s.feld} · ` : ''}{s.gruppe}{s.ko ? ` · ${s.titel}` : ''}
 			</span>
 			<span>
 				{#if s.gestrichen}<span class="pill x">gestrichen</span>
 				{:else if s.nichtAngetreten}<span class="pill d">nicht angetreten</span>
-				{:else if fertig}<span class="pill n">Endstand</span>
-				{:else if laeuft}<span class="pill l">{phaseText[s.phase as Phase]} · {uhrVon(s).text}</span>
+				{:else if fertig}<span class="pill n">{s.entscheidung === 'gg' ? 'nach Golden Goal' : s.entscheidung === '4m' ? 'nach 4-Meter-Schießen' : 'Endstand'}</span>
+				{:else if laeuft}<span class="pill l">{phasenName(s)} · {uhrVon(s).text}</span>
 				{:else if v >= 1}<span class="pill d">+{v} min</span>
 				{:else if bis > 0 && bis <= 60}<span class="pill n">in {bis} min</span>{/if}
 			</span>
 		</div>
-		{#each [{ id: s.heimId, name: s.heim, tore: s.toreHeim, gegen: s.toreGast }, { id: s.gastId, name: s.gast, tore: s.toreGast, gegen: s.toreHeim }] as m (m.id)}
-			<div class="t" class:sieg={fertig && !s.gestrichen && m.tore > m.gegen}>
+		{#each [{ id: s.heimId, name: s.heim, tore: s.toreHeim, gegen: s.toreGast, vm: s.viererHeim, vg: s.viererGast }, { id: s.gastId, name: s.gast, tore: s.toreGast, gegen: s.toreHeim, vm: s.viererGast, vg: s.viererHeim }] as m (m.id)}
+			<div class="t" class:sieg={fertig && !s.gestrichen && (m.tore > m.gegen || (m.tore === m.gegen && (m.vm ?? 0) > (m.vg ?? 0)))}>
 				{@render stern(m.id, m.name)}<span class="name">{m.name}</span>
-				{#if !s.gestrichen && (fertig || laeuft)}<span class="sc">{m.tore}</span>{/if}
+				{#if !s.gestrichen && (fertig || laeuft)}<span class="sc">{m.tore}{#if m.vm !== null}<small> ({m.vm})</small>{/if}</span>{/if}
 			</div>
 		{/each}
 	</div>
@@ -207,7 +208,7 @@
 	<header class="kopf">
 		<div>
 			<b>{stand?.runde.bewerb ?? 'Radball'}</b>
-			<span>{stand ? `${stand.runde.nr}. Runde · ${stand.runde.ort} · ${datum(stand.runde.datum)}` : 'Verbinde …'}</span>
+			<span>{stand ? `${rundenTitel(stand.runde)} · ${datum(stand.runde.datum)}` : 'Verbinde …'}</span>
 		</div>
 		<span class="punkt" class:weg={!z.verbunden} title={z.verbunden ? 'live verbunden' : 'keine Verbindung'}></span>
 	</header>
@@ -259,14 +260,14 @@
 				{@const spiele = stand.spiele.filter((s) => s.gruppeId === g.id)}
 				<details class="gruppe" open={stand.gruppen.length <= 2}>
 					<summary><span class="gname">{g.name}</span><span class="pill n">{spiele.filter((s) => s.status === 'beendet').length} / {spiele.length} Spiele</span><Icon name="weiter" /></summary>
-					<table>
+					{#if !g.ko}<table>
 						<thead><tr><th>Rg.</th><th>Mannschaft</th><th class="n">Sp</th><th class="n">Tore</th><th class="n">Pkt</th></tr></thead>
 						<tbody>
 							{#each stand.tabellen[g.id] ?? [] as zl, i (zl.mannschaftId)}
 								<tr class:fav={istFav(zl.mannschaftId)}><td>{zl.dq ? '–' : `${i + 1}.`}</td><td>{zl.name}{#if zl.dq} (disq.){/if}</td><td class="n">{zl.spiele}</td><td class="n">{zl.tore}:{zl.gegentore}</td><td class="n"><b>{zl.punkte}</b></td></tr>
 							{/each}
 						</tbody>
-					</table>
+					</table>{/if}
 					{#if stand.gesamt[g.id]}
 						{@const gs = stand.gesamt[g.id]}
 						<div class="ergebnisse">
@@ -281,14 +282,14 @@
 						</div>
 					{/if}
 					<div class="ergebnisse">
-						<b>Ergebnisse</b>
+						<b>{g.ko ? 'Spiele' : 'Ergebnisse'}</b>
 						{#each [...spiele].sort((a, b) => a.nr - b.nr) as s (s.id)}
 							<div class="erg" class:fav={istFav(s.heimId) || istFav(s.gastId)} class:weg={s.gestrichen}>
 								<span class="nr">{s.nr}</span>
-								<span class="paar">{s.heimKurz} – {s.gastKurz}</span>
+								<span class="paar" class:umbruch={s.ko}>{#if s.ko}<small class="kot">{s.titel}</small>{/if}{s.heimKurz} – {s.gastKurz}</span>
 								<span class="stand">
 									{#if s.gestrichen}gestrichen
-									{:else if s.status === 'beendet'}<b>{s.toreHeim} : {s.toreGast}</b>{s.nichtAngetreten ? ' w.o.' : ''}
+									{:else if s.status === 'beendet'}<b>{s.ergebnis}</b>{s.nichtAngetreten ? ' w.o.' : ''}
 									{:else if s.status === 'laeuft'}<span class="pill l">{s.toreHeim} : {s.toreGast}</span>
 									{:else}{uhrzeit(s.prognose)}{/if}
 								</span>
@@ -301,7 +302,7 @@
 				<h3>Alle Runden · {stand.runde.bewerb}</h3>
 				{#each stand.runden as r (r.id)}
 					<a class="runde" class:aktuell={r.id === stand.runde.id} href="/runden/{r.id}/fan" data-sveltekit-reload>
-						<span>{r.nr}. Runde · {r.ort}</span><span>{datum(r.datum)}</span>
+						<span>{rundenTitel({ ...r, art: stand.runde.art })}</span><span>{datum(r.datum)}</span>
 					</a>
 				{/each}
 			{/if}
@@ -325,7 +326,7 @@
 				{/if}
 				{#if erinnerungFehler}<small class="fehler">{erinnerungFehler}</small>{/if}
 			</div>
-			{#each stand.gruppen as g (g.id)}
+			{#each stand.gruppen.filter((g) => !g.ko) as g (g.id)}
 				<h3>{g.name}</h3>
 				<div class="teams">
 					{#each g.mannschaften as m (m.id)}
@@ -403,6 +404,7 @@
 	.erg { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--line); align-items: center; }
 	.erg .nr { color: var(--grau); }
 	.erg .paar { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+	.erg .paar.umbruch { white-space: normal; }
 	.erg .stand { font-family: var(--mono); text-align: right; }
 	.erg.fav .paar { font-weight: 700; color: var(--en); }
 	.erg.weg { color: var(--grau); text-decoration: line-through; }
@@ -427,4 +429,6 @@
 	.leiste .ic { display: grid; place-items: center; width: 52px; height: 28px; border-radius: 999px; transition: background-color 0.15s; }
 	.leiste button.an .ic { background: var(--en-h); }
 	.leiste button.an { color: var(--en); }
+	.kot { display: block; color: var(--grau); font-size: 11.5px; }
+	.sc small { font-size: 0.6em; }
 </style>

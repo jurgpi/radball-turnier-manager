@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { invalidateAll } from '$app/navigation';
+	import { rundenTitel } from '#lib/runde.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -54,7 +55,7 @@
 		<h2>Runden</h2>
 		{#each data.runden as r (r.id)}
 			<div class="runde">
-				<span><b>{r.nr}. Runde · {r.ort}</b><small>{r.bewerb} · {datum(r.datum)}</small></span>
+				<span><b>{rundenTitel(r)}</b><small>{r.bewerb} · {datum(r.datum)}</small></span>
 				<span class="links">
 					<a class="btn sm" href="{haupt}/runden/{r.id}/gericht" target="_blank" rel="noopener">Wettkampfgericht</a>
 					<a class="btn sm" href="{haupt}/runden/{r.id}/tafel" target="_blank" rel="noopener">Anzeigetafel</a>

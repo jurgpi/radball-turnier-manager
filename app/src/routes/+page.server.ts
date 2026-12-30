@@ -18,9 +18,10 @@ export const actions: Actions = {
 		const f = await request.formData();
 		const name = String(f.get('name') ?? '').trim();
 		const veranstalter = String(f.get('veranstalter') ?? '').trim();
+		const art = f.get('art') === 'gruempel' ? 'gruempel' : 'radball';
 		if (!name) return fail(400, { fehler: 'Bitte einen Namen für den Bewerb angeben.' });
 		const db = await getDb();
-		const [b] = await db.insert(t.bewerb).values({ name, veranstalter }).returning();
+		const [b] = await db.insert(t.bewerb).values({ name, veranstalter, art }).returning();
 		await protokoll('bewerb.neu', `Bewerb angelegt: ${name}`, { id: b.id });
 		redirect(303, `/bewerbe/${b.id}`);
 	}

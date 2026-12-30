@@ -1,8 +1,9 @@
 <script lang="ts">
 	import { onDestroy, onMount } from 'svelte';
-	import { anzeige, phaseText, type Phase } from '#lib/domain/uhr.ts';
+	import { anzeige, phasenName, type Phase } from '#lib/domain/uhr.ts';
 	import { uhrzeit } from '#lib/domain/zeitplan.ts';
 	import { liveVerbindung } from '#lib/client/live.svelte.ts';
+	import { rundenTitel } from '#lib/runde.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -64,10 +65,10 @@
 
 	const mehrFelder = $derived((stand?.runde.felder ?? 1) > 1);
 	const verspaetet = (s: Sp) => (s.status === 'geplant' ? s.prognose - s.start : 0);
-	const uhrVon = (s: Sp) => anzeige({ phase: s.phase as Phase, gelaufenMs: s.gelaufenMs, laeuftSeit: s.laeuftSeit, pauseSeit: s.pauseSeit, halbzeitMin: s.halbzeitMin, pauseMin: s.pauseMin }, z.jetzt);
+	const uhrVon = (s: Sp) => anzeige({ phase: s.phase as Phase, gelaufenMs: s.gelaufenMs, laeuftSeit: s.laeuftSeit, pauseSeit: s.pauseSeit, halbzeitMin: s.halbzeitMin, pauseMin: s.pauseMin, ggMin: s.ggMin }, z.jetzt);
 	const gruppe = $derived(stand && typeof seite === 'number' ? stand.gruppen.find((g) => g.id === seite) : null);
 	const zaehlt = (s: Sp) => !s.gestrichen && !s.nichtAngetreten;
-	const ergebnis = (s: Sp) => `${s.toreHeim} : ${s.toreGast}${s.nichtAngetreten ? ' w.o.' : ''}`;
+	const ergebnis = (s: Sp) => `${s.ergebnis}${s.nichtAngetreten ? ' w.o.' : ''}`;
 
 	// Spielplan-Seite: die nächsten 12 offenen Spiele mit Pausen dazwischen
 	const plan = $derived.by(() => {
@@ -113,9 +114,9 @@
 		<div class="kopf">
 			<div>
 				<div class="kick">
-					{#if seite === 'live'}{mehrFelder ? 'Jetzt auf den Feldern' : 'Jetzt in der Halle'}{:else if seite === 'plan'}Weiterer Spielplan{:else if gruppe}Gruppe · Spielzeit 2 × {gruppe.halbzeit} min{/if}
+					{#if seite === 'live'}{mehrFelder ? 'Jetzt auf den Feldern' : 'Jetzt in der Halle'}{:else if seite === 'plan'}Weiterer Spielplan{:else if gruppe}{gruppe.ko ? 'Finalrunde' : 'Gruppe'} · Spielzeit {gruppe.halbzeiten === 1 ? '' : '2 × '}{gruppe.halbzeit} min{/if}
 				</div>
-				<h2>{#if seite === 'live'}{stand.runde.nr}. Runde · {stand.runde.ort}{:else if seite === 'plan'}Die nächsten Spiele{:else}{gruppe?.name}{/if}</h2>
+				<h2>{#if seite === 'live'}{rundenTitel(stand.runde)}{:else if seite === 'plan'}Die nächsten Spiele{:else}{gruppe?.name}{/if}</h2>
 			</div>
 			<div class="uhrzeit"><b>{new Date(z.jetzt).toLocaleTimeString('de-AT', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Vienna' })}</b><span class="kick">{stand.runde.bewerb}</span></div>
 		</div>
@@ -131,10 +132,10 @@
 							{:else}
 								{@const s = f.spiel as Sp}
 								{@const u = uhrVon(s)}
-								<div class="kick">{mehrFelder ? `Feld ${f.feld} · ` : ''}{s.gruppe} · Spiel {s.nr}</div>
+								<div class="kick">{mehrFelder ? `Feld ${f.feld} · ` : ''}{s.gruppe} · {s.titel}</div>
 								<div class="vs"><div>{s.heim}</div><div class="sc">{s.phase === 'geplant' ? '– : –' : `${s.toreHeim} : ${s.toreGast}`}</div><div>{s.gast}</div></div>
 								<div class="kick mittig">
-									{#if s.phase === 'geplant'}Anpfiff {uhrzeit(s.prognose)} {@render spaet(s)}{:else}{phaseText[s.phase as Phase]} · <span class="clock">{u.text}</span>{/if}
+									{#if s.phase === 'geplant'}Anpfiff {uhrzeit(s.prognose)} {@render spaet(s)}{:else}{phasenName(s)} · <span class="clock">{s.phase === '4m' ? `${s.viererHeim ?? 0} : ${s.viererGast ?? 0}` : u.text}</span>{/if}
 								</div>
 								<div class="nx">
 									{#each f.naechste.slice(0, 2) as n (n.id)}<div>{uhrzeit(n.prognose)} {@render spaet(n as Sp)} · {n.heimKurz} – {n.gastKurz} <span class="gtag">{n.gruppe}</span></div>{:else}<div>Danach keine Spiele</div>{/each}
@@ -155,6 +156,14 @@
 							{/if}
 						{:else}
 							<tr><td colspan="4">Alle Spiele sind gespielt.</td></tr>
+						{/each}
+					</tbody>
+				</table>
+			{:else if gruppe?.ko}
+				<table>
+					<tbody>
+						{#each stand.spiele.filter((s) => s.gruppeId === gruppe.id).sort((a, b) => a.prognose - b.prognose) as s (s.id)}
+							<tr class:hl={s.status === 'laeuft'}><td class="t">{s.status === 'laeuft' ? 'live' : uhrzeit(s.prognose)}</td><td>{s.titel}</td><td>{s.heim} – {s.gast}</td><td class="n"><b>{s.gestrichen ? 'gestrichen' : s.status === 'geplant' ? '' : ergebnis(s)}</b></td></tr>
 						{/each}
 					</tbody>
 				</table>
@@ -182,7 +191,7 @@
 							<table>
 								<tbody>
 									{#each laufend as s (s.id)}<tr class="hl"><td>live</td><td>{s.heimKurz} – {s.gastKurz}</td><td class="n">{s.toreHeim} : {s.toreGast}</td></tr>{/each}
-									{#each fertig as s (s.id)}<tr><td>Spiel {s.nr}</td><td>{s.heimKurz} – {s.gastKurz}</td><td class="n"><b>{ergebnis(s)}</b></td></tr>{/each}
+									{#each fertig as s (s.id)}<tr><td>{s.titel}</td><td>{s.heimKurz} – {s.gastKurz}</td><td class="n"><b>{ergebnis(s)}</b></td></tr>{/each}
 									{#if !laufend.length && !fertig.length}<tr><td colspan="3">Noch keine Ergebnisse</td></tr>{/if}
 								</tbody>
 							</table>

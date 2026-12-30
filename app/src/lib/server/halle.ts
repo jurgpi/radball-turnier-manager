@@ -107,7 +107,8 @@ async function hochladen() {
 			basisRev: s.basisRev,
 			werte: {
 				status: s.status, phase: s.phase, toreHeim: s.toreHeim, toreGast: s.toreGast, gelaufenMs: s.gelaufenMs, laeuftSeit: s.laeuftSeit,
-				pauseSeit: s.pauseSeit, anpfiff: s.anpfiff, abpfiff: s.abpfiff, gestrichen: s.gestrichen, nichtAngetreten: s.nichtAngetreten, wertung: s.wertung
+				pauseSeit: s.pauseSeit, anpfiff: s.anpfiff, abpfiff: s.abpfiff, gestrichen: s.gestrichen, nichtAngetreten: s.nichtAngetreten, wertung: s.wertung,
+				ko: { heimId: s.heimId, gastId: s.gastId, heimFest: s.heimFest, gastFest: s.gastFest, entscheidung: s.entscheidung, viererHeim: s.viererHeim, viererGast: s.viererGast }
 			},
 			ereignisse: ereignisse
 				.filter((e) => e.spielId === s.id)

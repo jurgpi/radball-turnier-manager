@@ -3,8 +3,8 @@
 // Gespeichert wird je Gerät nur die anonyme Push-Adresse und die Mannschafts-Ids der Favoriten.
 import webpush from 'web-push';
 import { and, eq, inArray } from 'drizzle-orm';
-import { minutenWien } from '#lib/domain/ablauf.ts';
-import { uhrzeit } from '#lib/domain/zeitplan.ts';
+import { tagesMinuten } from '#lib/domain/ablauf.ts';
+import { hhmm, uhrzeit } from '#lib/domain/zeitplan.ts';
 import { getDb, schema as t } from './db/index.ts';
 import { istHalle } from './modus.ts';
 import { prognose } from './ablauf.ts';
@@ -48,7 +48,7 @@ export async function aboLoeschen(endpoint: string) {
 }
 
 /** Heutiges Datum in Wien als JJJJ-MM-TT. */
-const heute = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Vienna' }).format(new Date());
+const heute = (tage = 0) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Vienna' }).format(new Date(Date.now() + tage * 86_400_000));
 
 /** Jede Minute: Spiele, die in den nächsten 10 Minuten beginnen (laut Prognose), und Geräte mit passenden Favoriten. */
 export async function erinnerungenPruefen() {
@@ -57,11 +57,13 @@ export async function erinnerungenPruefen() {
 	const db = await getDb();
 	const abos = await db.select().from(t.pushAbo);
 	if (!abos.length) return;
-	const runden = await db.select({ id: t.runde.id }).from(t.runde).where(eq(t.runde.datum, heute()));
-	const jetzt = minutenWien(Date.now());
-	for (const { id } of runden) {
+	// auch die Runde von gestern: ein Abendturnier kann bis nach Mitternacht dauern
+	const runden = await db.select({ id: t.runde.id, datum: t.runde.datum }).from(t.runde).where(inArray(t.runde.datum, [heute(), heute(-1)]));
+	for (const { id, datum } of runden) {
 		const r = await ladeRunde(id);
 		if (!r) continue;
+		const jetzt = tagesMinuten(Date.now(), hhmm(r.beginn));
+		if ((datum === heute()) === jetzt >= 1440) continue; // nach Mitternacht zählt nur das Turnier vom Vortag
 		const p = prognose(r);
 		const bald = r.gruppen.flatMap((g) =>
 			g.spiele

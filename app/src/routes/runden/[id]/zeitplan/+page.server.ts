@@ -1,6 +1,7 @@
 import { error, fail } from '@sveltejs/kit';
 import { darf } from '#lib/rollen.ts';
 import { dauer, hhmm } from '#lib/domain/zeitplan.ts';
+import { ergebnisText } from '#lib/domain/ko.ts';
 import { AblaufFehler, planAnpassen, prognose, reihenfolge, verschieben } from '#lib/server/ablauf.ts';
 import { ladeRunde, protokoll, zeitplanBerechnen } from '#lib/server/turnier.ts';
 import { senden } from '#lib/server/live.ts';
@@ -16,6 +17,8 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 		spiele: liste.map(({ s, g }) => ({
 			id: s.id,
 			nr: s.nr,
+			titel: s.titel,
+			ko: s.ko,
 			gruppe: g.name,
 			farbe: (gruppenIndex.get(g.id) ?? 0) % 6,
 			heim: s.heim.kurz || s.heim.name,
@@ -24,12 +27,12 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 			prognose: Math.round(p.get(s.id)?.start ?? s.start),
 			dauer: dauer(g),
 			status: s.status,
-			ergebnis: s.status === 'beendet' ? `${s.toreHeim}:${s.toreGast}` : null
+			ergebnis: s.status === 'beendet' ? s.ko ? ergebnisText(s) : `${s.toreHeim}:${s.toreGast}` : null
 		}))
 	}));
-	const gestrichen = r.gruppen.flatMap((g) => g.spiele.filter((s) => s.gestrichen || s.nichtAngetreten).map((s) => ({ id: s.id, gruppe: g.name, nr: s.nr })));
+	const gestrichen = r.gruppen.flatMap((g) => g.spiele.filter((s) => s.gestrichen || s.nichtAngetreten).map((s) => ({ id: s.id, gruppe: g.name, titel: s.titel })));
 	return {
-		runde: { id: r.id, nr: r.nr, ort: r.ort, datum: r.datum, felder: r.felder, beginn: r.beginn, manuell: r.manuellSortiert },
+		runde: { id: r.id, art: r.bewerb.art, nr: r.nr, ort: r.ort, datum: r.datum, felder: r.felder, beginn: r.beginn, manuell: r.manuellSortiert },
 		felder,
 		pausen: r.pausen.map((p) => ({ beginn: hhmm(p.beginn), dauer: p.dauer, name: p.bezeichnung })),
 		gestrichen,
