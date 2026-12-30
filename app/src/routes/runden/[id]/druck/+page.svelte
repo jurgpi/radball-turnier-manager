@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { uhrzeit } from '#lib/domain/zeitplan.ts';
 	import { rundenTitel } from '#lib/runde.ts';
+	import Plakate from '#lib/Plakate.svelte';
 	import RundenKopf from '#lib/RundenKopf.svelte';
 	import type { PageProps } from './$types';
 
@@ -60,13 +61,15 @@
 	);
 	const kartenSeiten = $derived(Array.from({ length: Math.ceil(karten.length / 2) }, (_, i) => karten.slice(i * 2, i * 2 + 2)));
 
+	const plakat = $derived(a.vorlage === 'plakat' || a.vorlage === 'gruppen');
 	const seiten = $derived(
+		a.vorlage === 'plakat' ? Math.max(1, Math.ceil(data.gruppen.flatMap((g) => g.spiele.filter((s) => !s.gestrichen)).length / 80)) :
 		a.vorlage === 'bogen' || a.vorlage === 'erg' ? gewaehlt.length : a.vorlage === 'team' ? kartenSeiten.length : 1
 	);
 	const absenden = (e: Event) => (e.currentTarget as HTMLElement).closest('form')?.requestSubmit();
 </script>
 
-<svelte:head><title>Druck · {rundenTitel(r, ' ')}</title></svelte:head>
+<svelte:head><title>Druck · {rundenTitel(r, ' ')}</title>{@html `<style>@page { size: A4 ${plakat ? 'landscape; margin: 0' : 'portrait; margin: 12mm'}; }</style>`}</svelte:head>
 
 {#snippet kopf(titel: string, unter: string)}
 	<header class="sh-head">
@@ -97,7 +100,7 @@
 					{#each Object.entries(data.vorlagen) as [k, l] (k)}<option value={k} selected={a.vorlage === k}>{l}</option>{/each}
 				</select>
 			</label>
-			{#if a.vorlage !== 'qr'}
+			{#if a.vorlage !== 'qr' && !plakat}
 				<label class="f">Gruppe
 					<select name="g" onchange={absenden}>
 						<option value="alle" selected={a.gruppe === 'alle'}>Alle Gruppen</option>
@@ -105,20 +108,22 @@
 					</select>
 				</label>
 			{/if}
-			{#if a.vorlage === 'bogen' || a.vorlage === 'aushang'}
+			{#if a.vorlage === 'bogen' || a.vorlage === 'aushang' || a.vorlage === 'plakat'}
 				<label class="chk"><input type="checkbox" name="f" value="1" checked={a.gefuellt} onchange={absenden} /> Bereits gespielte Ergebnisse eintragen</label>
 			{/if}
 			{#if a.vorlage === 'erg' && r.art !== 'gruempel'}
 				<label class="chk"><input type="checkbox" name="z" value="1" checked={a.zwischenstand} onchange={absenden} /> Gesamtwertung über die Runden dazu</label>
 			{/if}
 			<noscript><button>Anzeigen</button></noscript>
-			<span class="pill n">{seiten} {seiten === 1 ? 'Seite' : 'Seiten'} A4</span>
+			<span class="pill n">{seiten} {seiten === 1 ? 'Seite' : 'Seiten'} A4{plakat ? ' quer' : ''}</span>
 		</form>
-		<p class="note">Gedruckt werden nur die Bögen, ohne Menüs. Im Druckdialog „Als PDF speichern“ wählen, um eine Datei zu erhalten. Der QR-Code öffnet die Fan-App dieser Runde.</p>
+		<p class="note">Gedruckt werden nur die Bögen, ohne Menüs. Im Druckdialog „Als PDF speichern“ wählen, um eine Datei zu erhalten. Der QR-Code öffnet die Fan-App dieser Runde.{#if plakat} Für die farbigen Flächen im Druckdialog „Hintergrundgrafiken“ einschalten und Ränder auf „Keine“ stellen.{/if}</p>
 	</div>
 
-	<div class="sheets">
-		{#if a.vorlage === 'bogen'}
+	<div class="sheets" class:quer={plakat}>
+		{#if plakat}
+			{#key a.vorlage}<Plakate art={a.vorlage === 'plakat' ? 'plakat' : 'gruppen'} runde={r} gruppen={data.gruppen} gefuellt={a.gefuellt} qr={data.qrKlein} />{/key}
+		{:else if a.vorlage === 'bogen'}
 			{#each gewaehlt as g (g.id)}
 				{@const spiele = nachNr(g)}
 				<section class="sheet">
@@ -293,6 +298,7 @@
 
 	/* Druckbögen: Papier bleibt in beiden Themes weiß, Farben sind bewusst fest */
 	.sheets { display: flex; flex-direction: column; gap: 24px; align-items: center; }
+	.sheets.quer { align-items: safe center; overflow-x: auto; padding-bottom: 12px; }
 	.sheet { background: #fff; color: #14213d; width: 100%; max-width: 794px; padding: 36px 40px; border-radius: 4px; box-shadow: 0 1px 3px rgb(12 30 68 / 0.18), 0 8px 24px rgb(12 30 68 / 0.08); font-size: 12.5px; line-height: 1.4; display: flex; flex-direction: column; gap: 16px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 	.sheet h2 { font-family: var(--display); font-weight: 800; font-size: 28px; color: #0c1e44; margin: 2px 0; }
 	.sh-head { display: flex; justify-content: space-between; gap: 16px; border-bottom: 3px solid #1f4d9a; padding-bottom: 12px; }
@@ -350,13 +356,13 @@
 		.sh-qr { width: 60px; }
 	}
 
-	@page { size: A4; margin: 12mm; }
 	@media print {
 		:global(body) { background: #fff !important; }
 		:global(.wrap > header), .druck-ctl { display: none !important; }
 		:global(.wrap) { max-width: none !important; padding: 0 !important; }
 		.page { padding: 0; gap: 0; }
 		.sheets { display: block; }
+		.sheets.quer { overflow: visible; padding: 0; }
 		.sheet { box-shadow: none; border-radius: 0; max-width: none; padding: 0; break-after: page; page-break-after: always; }
 		.sheet:last-child { break-after: auto; page-break-after: auto; }
 		.tcard { min-height: 0; height: 136mm; padding: 0 0 8mm; }

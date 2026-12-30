@@ -6,6 +6,15 @@ export type Aenderung = { version: string; datum: string; titel: string; punkte:
 
 export const AENDERUNGEN: Aenderung[] = [
 	{
+		version: '0.19.0',
+		datum: '2026-12-30',
+		titel: 'Plakate fürs Grümpelturnier',
+		punkte: [
+			'Druck: Plakat „Spielplan“ im Querformat mit Vereinslogo, laufender Nummer, Kategorien und QR-Code',
+			'Druck: Plakat „Die Gruppen“ mit allen Mannschaften und automatisch erstelltem Text „So wird gespielt“'
+		]
+	},
+	{
 		version: '0.18.0',
 		datum: '2026-12-30',
 		titel: 'Grümpelturnier',

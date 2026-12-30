@@ -11,15 +11,20 @@ const VORLAGEN = {
 	aushang: 'Spielplan zum Aushängen (Tische, Fans)',
 	team: 'Mannschafts-Spielplan für die Sportler',
 	erg: 'Ergebnisliste',
-	qr: 'QR-Aushang Live-Ergebnisse'
+	qr: 'QR-Aushang Live-Ergebnisse',
+	plakat: 'Plakat Spielplan (Querformat)',
+	gruppen: 'Plakat Gruppen und Spielmodus (Querformat)'
 } as const;
+/** Plakate gibt es nur beim Grümpelturnier. */
+const NUR_GRUEMPEL = ['plakat', 'gruppen'];
 type Vorlage = keyof typeof VORLAGEN;
 
 export const load: PageServerLoad = async ({ params, url }) => {
 	const r = await ladeRunde(Number(params.id));
 	if (!r) error(404, 'Runde nicht gefunden');
 	const v = (url.searchParams.get('v') ?? 'bogen') as Vorlage;
-	const vorlage: Vorlage = v in VORLAGEN ? v : 'bogen';
+	const vorlagen = Object.fromEntries(Object.entries(VORLAGEN).filter(([k]) => r.bewerb.art === 'gruempel' || !NUR_GRUEMPEL.includes(k)));
+	const vorlage: Vorlage = v in vorlagen ? v : 'bogen';
 	const g = url.searchParams.get('g') ?? 'alle';
 	const gefuellt = url.searchParams.get('f') === '1';
 	// Ergebnisliste: Gesamtwertung über die Runden dazudrucken
@@ -38,6 +43,10 @@ export const load: PageServerLoad = async ({ params, url }) => {
 			name: gr.name,
 			farbe: i % 6,
 			ko: gr.art === 'ko',
+			kategorie: gr.kategorie,
+			modus: gr.modus,
+			fruehestens: gr.fruehestens,
+			pauseNachSpiel: gr.pauseNachSpiel,
 			halbzeit: gr.halbzeit,
 			halbzeiten: gr.halbzeiten,
 			goldenGoal: gr.goldenGoal,
@@ -82,7 +91,7 @@ export const load: PageServerLoad = async ({ params, url }) => {
 		},
 		gruppen,
 		auswahl: { vorlage, gruppe: g, gefuellt, zwischenstand },
-		vorlagen: VORLAGEN,
+		vorlagen,
 		liveUrl,
 		qrKlein: await qr('klein'),
 		qrGross: await qr('gross'),
